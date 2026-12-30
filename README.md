@@ -2,7 +2,7 @@
 
 **A Codex skill for decisions that depend on changing evidence.**
 
-[Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](core/eclipse-v6/references/full.md) · [Русская версия](README.ru.md)
+[Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](skills/eclipse-v6/references/full.md) · [Русская версия](i18n/README.ru.md)
 
 A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? Eclipse keeps the backup open, flags the missing confirmation and preserves unrelated checks.
 
@@ -19,7 +19,7 @@ Clone Eclipse and install the skill into your project. The local controller uses
 ```sh
 git clone https://github.com/KingAion/Eclipse.git
 cd Eclipse
-python3 -B tools/install.py --project "/path/to/project"
+python3 -B scripts/install.py --project "/path/to/project"
 ```
 
 Open the target project in Codex and invoke the installed skill by its release identifier.
@@ -38,7 +38,7 @@ Read the requirements and the revised carrier file. Identify affected commitment
 Keep unaffected checks, report missing evidence and do not submit any orders.
 ```
 
-Use `python3 -B tools/install.py --user` to install for the current user. For optional project hooks add `--hooks` to the project install command. Review the generated commands in the target project before enabling them. An existing `.codex/hooks.json` is preserved. The installer writes proposed additions to `.codex/hooks.loop-v6.candidate.json` for manual merging.
+Use `python3 -B scripts/install.py --user` to install for the current user. For optional project hooks add `--hooks` to the project install command. Review the generated commands in the target project before enabling them. An existing `.codex/hooks.json` is preserved. The installer writes proposed additions to `.codex/hooks.loop-v6.candidate.json` for manual merging.
 
 ## Run the example
 
@@ -77,7 +77,7 @@ flowchart LR
 | `guard` | With a trusted pre-tool hook, gate an exact registered command. |
 | `resume`, `close` | Recover local state and record a supported outcome. |
 
-See the [skill instructions](core/eclipse-v6/SKILL.md) and [controller protocol](core/eclipse-v6/references/full.md) for the exact command syntax.
+See the [skill instructions](skills/eclipse-v6/SKILL.md) and [controller protocol](skills/eclipse-v6/references/full.md) for the exact command syntax.
 
 ## Limits and data handling
 

@@ -23,7 +23,7 @@ def main():
         base=project/'.agents/skills'
         for p in (project/'.agents',base,project/'.codex'):
             if p.is_symlink():parser.error('project metadata is a symlink')
-    src=ROOT/'core'/NAME
+    src=ROOT/'skills'/NAME
     base.mkdir(exist_ok=True,parents=True)
     dest=base/NAME
     if dest.exists() or dest.is_symlink():

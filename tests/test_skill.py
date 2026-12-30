@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = Path("core/eclipse-v6")
+SKILL = Path("skills/eclipse-v6")
 CONTROLLER = ROOT / SKILL / "scripts/loop.py"
 
 
@@ -36,7 +36,7 @@ class SkillTest(unittest.TestCase):
         self.assertEqual([line.split()[2] for line in out.splitlines()], ["pass", "unknown", "pass"])
 
     def test_eclipse_full_from_installed_hook(self):
-        self.invoke(ROOT / "tools/install.py", "--project", ".", "--hooks")
+        self.invoke(ROOT / "scripts/install.py", "--project", ".", "--hooks")
         installed = self.project / ".agents/skills/eclipse-v6"
         manifest = (installed / "SKILL.md").read_text(encoding="utf-8")
         self.assertIn("name: eclipse-v6", manifest.split("---")[1].splitlines())
@@ -56,7 +56,7 @@ class SkillTest(unittest.TestCase):
                     self.assertEqual(out, "")
 
     def test_user_install_uses_eclipse_id(self):
-        self.invoke(ROOT / "tools/install.py", "--user")
+        self.invoke(ROOT / "scripts/install.py", "--user")
         installed = self.project / "home/skills/eclipse-v6"
         self.assertEqual((installed / "SKILL.md").read_bytes(), (ROOT / SKILL / "SKILL.md").read_bytes())
 
@@ -115,7 +115,7 @@ class SkillTest(unittest.TestCase):
         self.assertTrue(denied())
 
     def test_install_preserves_existing_files(self):
-        installer = ROOT / "tools/install.py"
+        installer = ROOT / "scripts/install.py"
         conf_dir = self.project / ".codex"
         conf_dir.mkdir()
         conf = conf_dir / "hooks.json"
