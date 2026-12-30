@@ -100,6 +100,9 @@ class SkillTest(unittest.TestCase):
         self.assertIn("PreToolUse", json.loads((conf_dir / "hooks.loop-v6.candidate.json").read_text())["hooks"])
         dest = self.project / ".agents/skills" / SKILL.name / "SKILL.md"
         self.assertEqual(dest.read_bytes(), (ROOT / SKILL / "SKILL.md").read_bytes())
+        ui = (dest.parent / "agents/openai.yaml").read_text(encoding="utf-8")
+        self.assertIn('display_name: "Eclipse"', ui)
+        self.assertIn(f"${SKILL.name}", ui)
         self.invoke(installer, "--project", ".")
         dest.write_text("custom")
         self.invoke(installer, "--project", ".", success=False)

@@ -35,7 +35,7 @@ def main():
         with tempfile.TemporaryDirectory(dir=base) as tmp:
             shutil.copytree(src,Path(tmp)/NAME,ignore=shutil.ignore_patterns('__pycache__','*.pyc'))
             (Path(tmp)/NAME).rename(dest)
-    print('Skill:',dest)
+    print('Eclipse:',dest)
     if args.hooks:
         folder=project/'.codex';folder.mkdir(exist_ok=True)
         f=folder/'hooks.json'

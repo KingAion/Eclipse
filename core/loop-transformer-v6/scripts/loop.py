@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Loop v6 | local, explicit evidence and opt-in Codex command hooks. POSIX, Python 3.9+."""
+"""Eclipse v6 | local, explicit evidence and opt-in Codex command hooks. POSIX, Python 3.9+."""
 import argparse, contextlib, fcntl, hashlib, json, os, re, stat, sys, tempfile
 from pathlib import Path
 
@@ -337,15 +337,15 @@ def hook(root,e):
             if g:
                 k=ident(g['gate'])
                 if kind=='PreToolUse':
-                    if val(s['nodes'],k)!=PASS:return deny('Loop v6 | prerequisite '+k+' is '+val(s['nodes'],k))
-                    if g['once'] and g['used']:return deny('Loop v6 | attempt already reserved, verify prior outcome')
+                    if val(s['nodes'],k)!=PASS:return deny('Eclipse v6 | prerequisite '+k+' is '+val(s['nodes'],k))
+                    if g['once'] and g['used']:return deny('Eclipse v6 | attempt already reserved, verify prior outcome')
                     g['used']=True
                 else:
                     res=e.get('tool_response')
                     code=res.get('exit_code') if isinstance(res,dict) else None
                     s['calls'][signature(cmd)]={'gate':k,'exit':code if type(code)==int else None}
                     if type(code)==int and code!=0:
-                        note='Loop v6 | command failed. Check the affected result before accepting it.'
+                        note='Eclipse v6 | command failed. Check the affected result before accepting it.'
                         s['status']='open'
             if note:
                 s['wake']=False
@@ -356,7 +356,7 @@ def hook(root,e):
                 return
             if s['retry'] or e.get('stop_hook_active',False):
                 s.update(active=False,status='unverified',reason='retry.limit')
-                return {'systemMessage':'Loop v6 | Unverified. Stop.'}
+                return {'systemMessage':'Eclipse v6 | Unverified. Stop.'}
             s['retry']=1
             return {'decision':'block','reason':brief(s,True)+' | Finish or correct the affected checks only. Close with the supported outcome, including needs_input or unverified when appropriate.'}
         if kind=='SessionEnd':
@@ -395,7 +395,7 @@ def main():
         return 0
     except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as err:
         if a.action=='hook':
-            print(json.dumps({'systemMessage':'Loop v6 | invalid or unreadable local state. Verification is unavailable.'}))
+            print(json.dumps({'systemMessage':'Eclipse v6 | invalid or unreadable local state. Verification is unavailable.'}))
             return 0
-        print('Loop v6:',err,file=sys.stderr);return 1
+        print('Eclipse v6:',err,file=sys.stderr);return 1
 if __name__=='__main__':sys.exit(main())
