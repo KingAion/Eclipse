@@ -1,5 +1,5 @@
 ---
-name: loop-transformer-v6
+name: eclipse-v6
 description: Eclipse checks linked decisions, exceptions and amendments. Проверка ограничений, Loop Full.
 ---
 

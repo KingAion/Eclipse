@@ -5,7 +5,7 @@ import subprocess
 import sys
 import tempfile
 
-CONTROLLER = Path(__file__).resolve().parents[1] / "core/loop-transformer-v6/scripts/loop.py"
+CONTROLLER = Path(__file__).resolve().parents[1] / "core/eclipse-v6/scripts/loop.py"
 
 
 def main():

@@ -2,7 +2,7 @@
 
 **A Codex skill for decisions that depend on changing evidence.**
 
-[Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](core/loop-transformer-v6/references/full.md) · [Русская версия](README.ru.md)
+[Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](core/eclipse-v6/references/full.md) · [Русская версия](README.ru.md)
 
 A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? Eclipse keeps the backup open, flags the missing confirmation and preserves unrelated checks.
 
@@ -25,7 +25,7 @@ python3 -B tools/install.py --project "/path/to/project"
 Open the target project in Codex and invoke the installed skill by its release identifier.
 
 ```text
-$loop-transformer-v6 A delivery was approved because either carrier could take it.
+$eclipse-v6 A delivery was approved because either carrier could take it.
 The priority slot was just cancelled. The backup has not replied.
 What can we still conclude, and what should we verify?
 ```
@@ -33,7 +33,7 @@ What can we still conclude, and what should we verify?
 For a project with several sources, use the Full protocol.
 
 ```text
-$loop-transformer-v6 Loop Full
+$eclipse-v6 Loop Full
 Read the requirements and the revised carrier file. Identify affected commitments.
 Keep unaffected checks, report missing evidence and do not submit any orders.
 ```
@@ -77,7 +77,7 @@ flowchart LR
 | `guard` | With a trusted pre-tool hook, gate an exact registered command. |
 | `resume`, `close` | Recover local state and record a supported outcome. |
 
-See the [skill instructions](core/loop-transformer-v6/SKILL.md) and [controller protocol](core/loop-transformer-v6/references/full.md) for the exact command syntax.
+See the [skill instructions](core/eclipse-v6/SKILL.md) and [controller protocol](core/eclipse-v6/references/full.md) for the exact command syntax.
 
 ## Limits and data handling
 
@@ -93,4 +93,4 @@ See the [skill instructions](core/loop-transformer-v6/SKILL.md) and [controller 
 python3 -B -m unittest discover -s tests -v
 ```
 
-The tests use disposable directories and exercise the shipped controller and installer. The package keeps the identifier `loop-transformer-v6` for compatibility with the tested v6 build.
+The tests use disposable directories and exercise the shipped controller and installer. The installed skill directory and the name in `SKILL.md` must both match `eclipse-v6`.

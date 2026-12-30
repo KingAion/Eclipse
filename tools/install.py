@@ -1,7 +1,7 @@
 """Install without overwriting existing skills or hook settings. Python 3.9+, POSIX."""
 import argparse,sys,os,json,shlex,shutil,tempfile
 from pathlib import Path
-NAME='loop-transformer-v6'
+NAME='eclipse-v6'
 ROOT=Path(__file__).resolve().parents[1]
 EVENTS=['UserPromptSubmit','PreToolUse','PostToolUse','PreCompact','PostCompact','PostModelRequest','Stop','SessionEnd']
 def config(project,skill):

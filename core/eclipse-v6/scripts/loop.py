@@ -299,7 +299,7 @@ def brief(s,force=False):
     return mode+' '+json.dumps(msg,separators=(',',':'))
 def hook(root,e):
     kind=e['hook_event_name']
-    if kind=='UserPromptSubmit' and re.match(r'^\s*(?:\$loop-transformer-v6\s+)?loop full\b',e.get('prompt',''),re.I):
+    if kind=='UserPromptSubmit' and re.match(r'^\s*(?:\$eclipse-v6\s+)?loop full\b',e.get('prompt',''),re.I):
         modes=[]
         p=e['prompt'].casefold()
         for pattern,label in (

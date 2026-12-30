@@ -1,4 +1,4 @@
 interface:
   display_name: "Eclipse"
   short_description: "Проверка связанных решений, ограничений и поправок"
-  default_prompt: "Примени $loop-transformer-v6 и проверь, какие выводы изменятся после поправки."
+  default_prompt: "Примени $eclipse-v6 и проверь, какие выводы изменятся после поправки."

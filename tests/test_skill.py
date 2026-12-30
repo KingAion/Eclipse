@@ -8,7 +8,7 @@ from tempfile import TemporaryDirectory
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-SKILL = Path("core/loop-transformer-v6")
+SKILL = Path("core/eclipse-v6")
 CONTROLLER = ROOT / SKILL / "scripts/loop.py"
 
 
@@ -34,6 +34,31 @@ class SkillTest(unittest.TestCase):
     def test_delivery_demo(self):
         out = self.invoke(ROOT / "examples/delivery.py")
         self.assertEqual([line.split()[2] for line in out.splitlines()], ["pass", "unknown", "pass"])
+
+    def test_eclipse_full_from_installed_hook(self):
+        self.invoke(ROOT / "tools/install.py", "--project", ".", "--hooks")
+        installed = self.project / ".agents/skills/eclipse-v6"
+        manifest = (installed / "SKILL.md").read_text(encoding="utf-8")
+        self.assertIn("name: eclipse-v6", manifest.split("---")[1].splitlines())
+        hooks = json.loads((self.project / ".codex/hooks.json").read_text())["hooks"]
+        command = hooks["UserPromptSubmit"][0]["hooks"][0]["command"]
+        self.assertIn("eclipse-v6/scripts/loop.py", command)
+        controller = installed / "scripts/loop.py"
+        for prompt, full in [("$eclipse-v6 Loop Full\nПоправка", True),
+                             ("$eclipse-v6 Проверь срок", False),
+                             ("$eclipse-v60 Loop Full", False)]:
+            with self.subTest(prompt=prompt):
+                event = dict(hook_event_name="UserPromptSubmit", session_id="demo", prompt=prompt)
+                out = self.invoke(controller, "hook", data=json.dumps(event))
+                if full:
+                    self.assertIn("recheck affected links", json.loads(out)["hookSpecificOutput"]["additionalContext"])
+                else:
+                    self.assertEqual(out, "")
+
+    def test_user_install_uses_eclipse_id(self):
+        self.invoke(ROOT / "tools/install.py", "--user")
+        installed = self.project / "home/skills/eclipse-v6"
+        self.assertEqual((installed / "SKILL.md").read_bytes(), (ROOT / SKILL / "SKILL.md").read_bytes())
 
     def test_coverage_and_partial_evidence(self):
         self.loop("begin", "ready")
