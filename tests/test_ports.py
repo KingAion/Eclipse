@@ -1,0 +1,247 @@
+"""Offline contract tests. All installs, journals and hooks live in temporary homes."""
+import importlib.util
+import json
+import os
+from pathlib import Path
+import re
+import shlex
+import shutil
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+
+ROOT = Path(__file__).resolve().parents[1]
+NAME = "eclipse-v6"
+HOSTS = {"codex": ".agents", "claude": ".claude", "gemini": ".gemini",
+         "opencode": ".opencode", "hermes": ".hermes"}
+SETTINGS = {"claude": ".claude/settings.local.json", "gemini": ".gemini/settings.json"}
+COMMAND = "echo sample"
+
+
+class Ports(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.home = Path(tmp.name).resolve()
+        self.root = self.home / "project with space's"
+        self.root.mkdir()
+        self.env = dict(PATH=os.environ["PATH"], HOME=str(self.home),
+                        LANG="en_US.UTF-8", PYTHONDONTWRITEBYTECODE="1")
+
+    def run_cli(self, *args, event=None, fail=False):
+        result = subprocess.run(list(map(str, args)), text=True, capture_output=True,
+                                input=None if event is None else json.dumps(event), cwd=self.root,
+                                env=self.env, timeout=12)
+        self.assertEqual(result.returncode == 0, not fail, result.stderr + result.stdout)
+        return result.stdout.strip()
+
+    def install(self, host, user=False, hooks=False, fail=False):
+        args = ["--user"] if user else ["--project", "."]
+        if hooks:
+            args.append("--hooks")
+        self.run_cli(sys.executable, "-I", "-B", ROOT / "scripts/install.py",
+                     "--host", host, *args, fail=fail)
+        if user:
+            path = {"codex": ".codex", "opencode": ".config/opencode"}.get(host, HOSTS[host])
+            return self.home / path / "skills" / NAME
+        return self.root / HOSTS[host] / "skills" / NAME
+
+    def loop(self, dest, sid, *args):
+        return json.loads(self.run_cli(sys.executable, "-I", "-B", dest / "scripts/loop.py",
+                                       "--session", sid, *args))
+
+    def event(self, host, name, **values):
+        settings = json.loads((self.root / SETTINGS[host]).read_text())
+        group = settings["hooks"][name][0]
+        hook = group["hooks"][0]
+        self.assertEqual(hook["timeout"], 3 if host == "claude" else 3000)
+        if group.get("matcher"):
+            self.assertRegex(values["tool_name"], group["matcher"])
+        payload = dict(hook_event_name=name, session_id="shared-id", **values)
+        return json.loads(self.run_cli(*shlex.split(hook["command"]), event=payload))
+
+    def session(self, context):
+        match = re.search(r"--session ([a-z0-9-]+)", context)
+        self.assertIsNotNone(match, context)
+        return match[1]
+
+    def test_project_and_user_install_every_host(self):
+        for host in HOSTS:
+            for user in [False, True]:
+                with self.subTest(host=host, user=user):
+                    dest = self.install(host, user=user)
+                    self.install(host, user=user)
+                    self.assertIn("name: eclipse-v6", (dest / "SKILL.md").read_text())
+                    self.assertTrue((dest / "references/full.md").is_file())
+                    self.assertEqual((dest / "agents/openai.yaml").exists(), host == "codex")
+                    self.assertEqual((dest / "scripts/bridge.py").is_file(), host != "codex")
+                    if host != "codex":
+                        self.assertNotIn("CODEX_THREAD_ID", (dest / "references/full.md").read_text())
+                    self.assertEqual((dest / "scripts/loop.py").read_bytes(),
+                                     (ROOT / "skills" / NAME / "scripts/loop.py").read_bytes())
+
+    def test_manual_full_rechecks_changes_on_every_port(self):
+        source = self.root / "receipt.json"
+        for host in HOSTS:
+            with self.subTest(host=host):
+                dest = self.install(host)
+                def command(*args):
+                    return self.loop(dest, host, *args)
+                source.write_text('{"qty":5}')
+                command("begin", "approved")
+                command("fact", "qty", "pass", "receipt.qty", "--source", "receipt.json",
+                        "--pointer", "/qty", "--expect-json", "5")
+                command("fact", "backup", "unknown", "pending")
+                command("link", "approved", "any", "qty", "backup")
+                self.assertEqual(command("show")["goals"]["approved"], "pass")
+                source.write_text('{"qty":0}')
+                self.assertEqual(command("show")["goals"]["approved"], "unknown")
+                command("fact", "backup", "pass", "accepted")
+                self.assertEqual(command("close", "verified")["status"], "verified")
+
+    def test_json_hooks_isolate_sessions_retry_once_and_recover(self):
+        keys = set()
+        for host, prompt, before, tool, compact, stop in (
+            ("claude", "UserPromptSubmit", "PreToolUse", "Bash", "PreCompact", "Stop"),
+            ("gemini", "BeforeAgent", "BeforeTool", "run_shell_command", "PreCompress", "AfterAgent")
+        ):
+            with self.subTest(host=host):
+                dest = self.install(host, hooks=True)
+                self.install(host, hooks=True)
+                self.assertFalse(list((self.root / HOSTS[host]).glob("*candidate*")))
+                prefix = "/eclipse-v6 " if host == "claude" else ""
+                signal = self.event(host, prompt, prompt=prefix + "Loop Full. Amend the limit.")
+                note = signal["hookSpecificOutput"]["additionalContext"]
+                self.assertIn("recheck affected", note)
+                sid = self.session(note)
+                keys.add(sid)
+                self.loop(dest, sid, "begin", "go")
+                self.loop(dest, sid, "fact", "go", "unknown", "pending")
+                self.loop(dest, sid, "guard", "go", COMMAND, "--once")
+                def try_call(cmd):
+                    answer = self.event(host, before, tool_name=tool, tool_input={"command": cmd})
+                    return answer.get("decision") or answer.get("hookSpecificOutput", {}).get("permissionDecision")
+                self.assertEqual(try_call(COMMAND), "deny")
+                self.assertIsNone(try_call(COMMAND + "x"))
+                self.loop(dest, sid, "fact", "go", "pass", "ready")
+                self.assertIsNone(try_call(COMMAND))
+                self.assertEqual(try_call(COMMAND), "deny")
+                self.event(host, compact)
+                resumed = self.event(host, prompt, prompt="resume")
+                self.assertIn("base ", resumed["hookSpecificOutput"]["additionalContext"])
+                self.assertEqual(self.session(resumed["hookSpecificOutput"]["additionalContext"]), sid)
+                step = self.event(host, stop)
+                self.assertEqual(step["decision"], "block" if host == "claude" else "deny")
+                self.assertNotIn("decision", self.event(host, stop, stop_hook_active=True))
+        self.assertEqual(len(keys), 2)
+
+    def test_failures_and_unregistered_tools(self):
+        for host, prompt, tool, done in [
+            ("claude", "UserPromptSubmit", "Bash", "PostToolUseFailure"),
+            ("gemini", "BeforeAgent", "run_shell_command", "AfterTool"),
+        ]:
+            with self.subTest(host=host):
+                dest = self.install(host, hooks=True)
+                signal = self.event(host, prompt, prompt="Loop Full. Check this.")
+                sid = self.session(signal["hookSpecificOutput"]["additionalContext"])
+                self.loop(dest, sid, "begin", "go")
+                self.loop(dest, sid, "fact", "go", "pass", "confirmed")
+                self.loop(dest, sid, "guard", "go", COMMAND)
+                self.loop(dest, sid, "close", "verified")
+                result = self.event(host, done, tool_name=tool, tool_input={"command": COMMAND},
+                                    tool_response={"exitCode": 12})
+                self.assertIn("command failed", result["hookSpecificOutput"]["additionalContext"])
+                self.assertEqual(self.loop(dest, sid, "show")["status"], "open")
+                state = (self.root / ".loop-v6" / (sid + ".json")).read_text()
+                self.assertNotIn(COMMAND, state)
+                self.assertNotIn("shared-id", state)
+                self.assertNotIn("Check this.", state)
+
+    def test_malformed_session_is_never_used_as_path(self):
+        dest = self.install("claude", hooks=True)
+        path = dest / "scripts/bridge.py"
+        def fire(sid):
+            event = dict(session_id=sid, hook_event_name="UserPromptSubmit",
+                         prompt="/eclipse-v6 Loop Full")
+            return json.loads(self.run_cli(sys.executable, "-I", "-B", path, "claude",
+                                           self.root, event=event))
+        for missing in ("", None, 123):
+            self.assertEqual(fire(missing), {})
+        sid = self.session(fire("../../another/session")["hookSpecificOutput"]["additionalContext"])
+        self.assertRegex(sid, "^claude-[a-f0-9]{24}$")
+        self.loop(dest, sid, "begin", "go")
+        self.assertTrue((self.root / ".loop-v6" / (sid + ".json")).is_file())
+
+    def test_plugin_conflict_and_reinstall(self):
+        self.install("opencode", hooks=True)
+        path = self.root / ".opencode/plugins/eclipse-v6.js"
+        initial = path.read_bytes()
+        self.install("opencode", hooks=True)
+        self.assertEqual(path.read_bytes(), initial)
+        path.write_text("custom")
+        self.install("opencode", hooks=True, fail=True)
+        self.assertEqual(path.read_text(), "custom")
+
+    def test_existing_settings_stay_intact(self):
+        for host, rel in SETTINGS.items():
+            f = self.root / rel
+            f.parent.mkdir()
+            existing = '{"custom": 123}'
+            f.write_text(existing)
+            self.install(host, hooks=True)
+            self.install(host, hooks=True)
+            self.assertEqual(f.read_text(), existing)
+            extra = f.parent / "settings.eclipse-v6.candidate.json"
+            self.assertIn("hooks", json.loads(extra.read_text()))
+
+    def test_reject_unsupported_scopes_and_symlinks(self):
+        self.install("hermes", hooks=True, fail=True)
+        for host in ("gemini", "opencode", "claude", "codex"):
+            self.install(host, user=True, hooks=True, fail=True)
+        for host, folder in HOSTS.items():
+            (self.root / folder).symlink_to(self.home, target_is_directory=True)
+            self.install(host, fail=True)
+        self.assertFalse((self.home / "skills").exists())
+
+    def test_hermes_native_plugin(self):
+        self.env["HERMES_HOME"] = str(self.home / "profile")
+        self.install("hermes", user=True, hooks=True)
+        location = self.home / "profile/plugins" / NAME
+        dest = self.home / "profile/skills" / NAME
+        callbacks = {}
+        class Context:
+            def register_hook(self, event, callback):
+                callbacks[event] = callback
+        spec = importlib.util.spec_from_file_location("hermes_eclipse", location / "__init__.py")
+        plugin = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(plugin)
+        plugin.register(Context())
+        self.assertEqual(set(callbacks), {"pre_llm_call", "pre_tool_call", "post_tool_call"})
+        with patch.dict(os.environ, self.env, clear=True):
+            def ask():
+                return callbacks["pre_llm_call"](session_id="agent-1", user_message="/eclipse-v6 Loop Full")
+            self.assertIsNone(ask())
+            os.environ["ECLIPSE_ROOT"] = str(self.root)
+            sid = self.session(ask()["context"])
+            self.loop(dest, sid, "begin", "go")
+            self.loop(dest, sid, "fact", "go", "fail", "not.ready")
+            self.loop(dest, sid, "guard", "go", COMMAND)
+            args = dict(tool_name="terminal", args={"command": COMMAND})
+            self.assertIsNone(callbacks["pre_tool_call"](**args, task_id="other"))
+            self.assertIsNone(callbacks["pre_tool_call"](**args, session_id="agent-2"))
+            refusal = callbacks["pre_tool_call"](**args, session_id="agent-1")
+            self.assertEqual(refusal["action"], "block")
+            self.loop(dest, sid, "fact", "go", "pass", "now.ready")
+            self.assertIsNone(callbacks["pre_tool_call"](**args, session_id="agent-1"))
+            callbacks["post_tool_call"](**args, session_id="agent-1", result='{"exit_code":1}')
+            state = json.loads((self.root / ".loop-v6" / (sid + ".json")).read_text())
+            self.assertEqual(next(iter(state["calls"].values()))["exit"], 1)
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node to load the OpenCode plugin")
+    def test_opencode_native_plugin(self):
+        dest = self.install("opencode", hooks=True)
+        path = self.root / ".opencode/plugins/eclipse-v6.js"
+        self.run_cli("node", ROOT / "tests/opencode.mjs", path, sys.executable,
+                     dest / "scripts/loop.py")
