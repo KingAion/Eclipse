@@ -1,10 +1,10 @@
-# LoopTrace
+# Eclipse
 
 **A Codex skill for decisions that depend on changing evidence.**
 
 [Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](core/loop-transformer-v6/references/full.md) · [Русская версия](README.ru.md)
 
-A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? LoopTrace keeps the backup open, flags the missing confirmation and preserves unrelated checks.
+A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? Eclipse keeps the backup open, flags the missing confirmation and preserves unrelated checks.
 
 | Event | Delivery status | What needs attention |
 | --- | --- | --- |
@@ -14,9 +14,11 @@ A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can 
 
 ## Quick start
 
-From the repository root, install the skill into a project you choose. The local controller uses Python 3.9+ on macOS or Linux and the standard library.
+Clone Eclipse and install the skill into your project. The local controller uses Python 3.9+ on macOS or Linux and the standard library.
 
 ```sh
+git clone https://github.com/KingAion/Eclipse.git
+cd Eclipse
 python3 -B tools/install.py --project "/path/to/project"
 ```
 

@@ -1,4 +1,4 @@
-# LoopTrace
+# Eclipse
 
 **Скилл для Codex, который помогает пересматривать решения после изменения исходных данных.**
 
@@ -17,6 +17,8 @@
 На macOS или Linux с Python 3.9+ запустите пример из корня репозитория. Он создаёт временную папку и не обращается к модели или внешним сервисам.
 
 ```sh
+git clone https://github.com/KingAion/Eclipse.git
+cd Eclipse
 python3 -B examples/delivery.py
 ```
 
