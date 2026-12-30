@@ -1,0 +1,4 @@
+interface:
+  display_name: "Loop Transformer v6"
+  short_description: "Проверка связанных решений, ограничений и поправок"
+  default_prompt: "Примени $loop-transformer-v6 и проверь, какие выводы изменятся после поправки."

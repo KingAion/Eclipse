@@ -1,0 +1,20 @@
+# Local session data and machine-specific hook definitions
+.loop-v*/
+.codex/
+.agents/
+.env
+.env.*
+*.pem
+*.key
+
+# Python and editor artifacts
+__pycache__/
+*.py[cod]
+.venv/
+.pytest_cache/
+.coverage
+.DS_Store
+.vscode/
+.idea/
+dist/
+build/

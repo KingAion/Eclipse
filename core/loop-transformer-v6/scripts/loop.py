@@ -1,0 +1,401 @@
+#!/usr/bin/env python3
+"""Loop v6 | local, explicit evidence and opt-in Codex command hooks. POSIX, Python 3.9+."""
+import argparse, contextlib, fcntl, hashlib, json, os, re, stat, sys, tempfile
+from pathlib import Path
+
+PASS, FAIL, WAIT = 'pass','fail','unknown'
+TERM = {'verified','needs_input','infeasible','unverified'}
+def require(condition, reason):
+    if not condition: raise ValueError(reason)
+def ident(k):
+    require(isinstance(k,str) and re.fullmatch(r'[a-zA-Z0-9][a-zA-Z0-9_.-]{0,94}',k),'invalid id')
+    return k
+def digest(b):
+    return hashlib.sha256(b).hexdigest()
+def semantic_revision(f):
+    def pairs(xs):
+        obj=dict(xs)
+        if len(obj)!=len(xs):raise ValueError('duplicate key')
+        return obj
+    def reject(s):raise ValueError('non-finite')
+    # Preserve exact number spellings, normalize only JSON layout and object key order.
+    class Num(str):pass
+    def canonical(v):
+        if isinstance(v,Num):return 'n'+str(v)
+        if type(v) is list:return '['+','.join(map(canonical,v))+']'
+        if type(v) is dict:
+            return '{'+','.join(json.dumps(k)+':'+canonical(v[k]) for k in sorted(v))+'}'
+        return json.dumps(v)
+    value=json.loads(f.read_text(encoding='utf-8'),object_pairs_hook=pairs,parse_constant=reject,parse_float=Num,parse_int=Num)
+    return 'json:'+digest(canonical(value).encode())
+def target_inputs(s):
+    todo=list(s['goals'])+[g['gate'] for g in s['guards'].values()]
+    todo.extend(g['effect'] for g in s['guards'].values() if g.get('effect'))
+    seen=set()
+    while todo:
+        k=todo.pop()
+        if k not in seen:
+            seen.add(k);todo.extend(s['nodes'].get(k,{}).get('deps',[]))
+    return seen
+def version(root, name):
+    f=(root/name).resolve()
+    require(f.is_relative_to(root) and not f.is_relative_to(root/'.loop-v6'),'source outside allowed tree')
+    if not f.is_file():return None
+    if f.suffix.lower()=='.json' and f.stat().st_size<=1048576:
+        try:return semantic_revision(f)
+        except (ValueError,RecursionError):pass
+    h=hashlib.sha256()
+    with f.open('rb') as r:
+        for chunk in iter(lambda:r.read(131072),b''): h.update(chunk)
+    return h.hexdigest()
+JSON_EVIDENCE=True
+def observe(root,name,pointer,expected):
+    """Read only the addressed value for comparison. Persist its locator and expected digest."""
+    def strict(pairs):
+        obj=dict(pairs)
+        if len(obj)!=len(pairs):raise ValueError('duplicate field')
+        return obj
+    def invalid(_):raise ValueError('non-finite')
+    def key(v):
+        return digest(json.dumps(v,allow_nan=False,sort_keys=True,separators=(',',':')).encode())
+    def decimal(text):
+        from decimal import Decimal
+        value=float(text)
+        if Decimal(str(value))!=Decimal(text):raise ValueError('precision loss')
+        return value
+    require(isinstance(pointer,str) and pointer.startswith('/') and len(pointer)<=300,'invalid pointer')
+    try:
+        rev=version(root,name)
+        if not rev or (root/name).stat().st_size>1048576:return WAIT,rev
+        v=json.loads((root/name).read_text(encoding='utf-8'),object_pairs_hook=strict,parse_constant=invalid,parse_float=decimal)
+        for part in pointer[1:].split('/'):
+            if re.search(r'~(?![01])',part):return WAIT,rev
+            part=part.replace('~1','/').replace('~0','~')
+            if type(v) is list and re.fullmatch('0|[1-9][0-9]*',part):v=v[int(part)]
+            elif type(v) is dict:v=v[part]
+            else:return WAIT,rev
+        if version(root,name)!=rev:return WAIT,None
+        return (PASS if key(v)==expected else FAIL),rev
+    except (OSError,ValueError,IndexError,KeyError,RecursionError,TypeError):
+        return WAIT,None
+def blank(goals):
+    require(goals and len(set(goals))==len(goals),'unique goals required')
+    return dict(schema=1,active=True,status='open',goals=[ident(x) for x in goals],
+                nodes={},guards={},retry=0,wake=False,calls={},history=[],requests=0)
+@contextlib.contextmanager
+def locked(root,sid,create=False):
+    """Atomic replacement under per-thread lock. Never follow ledger symlinks."""
+    ident(sid)
+    d=root/'.loop-v6'
+    require(not d.is_symlink(),'symlink in state directory')
+    path=d/(sid+'.json')
+    if not create and not path.exists():
+        yield None; return
+    d.mkdir(mode=0o700,exist_ok=True)
+    require(d.is_dir() and not d.is_symlink() and not path.is_symlink(),'unsafe ledger path')
+    try:
+        with (d/'.gitignore').open('x') as out:out.write('*\n')
+    except FileExistsError:pass
+    fd=os.open(str(d/(sid+'.lock')),os.O_RDWR|os.O_CREAT|os.O_NOFOLLOW,0o600)
+    with os.fdopen(fd,'r+') as lock:
+        fcntl.flock(lock,fcntl.LOCK_EX)
+        old=path.read_bytes() if path.exists() else None
+        s=json.loads(old) if old is not None else {}
+        if old is not None: validate(s)
+        yield s
+        validate(s)
+        payload=json.dumps(s,sort_keys=True,ensure_ascii=False,separators=(',',':')).encode()
+        if payload==old:return
+        fd,tmp=tempfile.mkstemp(dir=d)
+        try:
+            with os.fdopen(fd,'wb') as out:out.write(payload)
+            os.replace(tmp,path)
+        finally:
+            if os.path.exists(tmp):os.unlink(tmp)
+def validate(s):
+    require(type(s) is dict and s.get('schema')==1 and s['status'] in TERM|{'open'},'invalid ledger')
+    require(type(s['active']) is bool and type(s['retry']) is int and s['retry'] in (0,1),'bad state')
+    require(isinstance(s['goals'],list) and s['goals'] and isinstance(s['nodes'],dict),'invalid goals')
+    for k in s['goals']: ident(k)
+    for k,n in s['nodes'].items():
+        ident(k)
+        require(n['op'] in ('fact','all','any') and n['state'] in (PASS,FAIL,WAIT),'invalid node')
+        require(type(n['deps']) is list and (n['op']=='fact' or n['deps']),'missing dependencies')
+        for d in n['deps']:ident(d)
+        if n['op']=='fact' and n['state']!=WAIT:ident(n['proof'])
+    for g in s['guards'].values():ident(g['gate'])
+    require(len(s['nodes'])<=4096,'too many tracked nodes')
+    topology(s['nodes'])
+    for n in s['nodes'].values():
+        v=[val(s['nodes'],d) for d in n['deps']]
+        if n['op']!='fact':require(n['state']==combine(n['op'],v),'invalid derived state')
+        elif n['state']!=WAIT:require(all(x==PASS for x in v),'invalid fact dependencies')
+def topology(nodes):
+    rev={};incoming={}
+    for k,n in nodes.items():
+        deps=set(n['deps'])
+        incoming[k]=len(deps.intersection(nodes))
+        for d in deps:rev.setdefault(d,set()).add(k)
+    order=[k for k in incoming if not incoming[k]]
+    for k in order:
+        for child in sorted(rev.get(k,())):
+            incoming[child]-=1
+            if incoming[child]==0:order.append(child)
+    require(len(order)==len(nodes),'cycle in dependencies')
+    return order,rev
+def val(nodes,k):return nodes.get(k,{}).get('state',WAIT)
+def combine(op,values):
+    decisive=FAIL if op=='all' else PASS
+    if decisive in values:return decisive
+    if WAIT in values:return WAIT
+    return PASS if op=='all' else FAIL
+def refresh(s,root,edit=None):
+    """Propagate invalidations downstream. Re-evaluate only dirty predicates."""
+    nodes=s['nodes'];dirty=set()
+    if edit:
+        k,node=edit
+        if nodes.get(k)!=node:
+            nodes[k]=node; dirty.add(k)
+    order,rev=topology(nodes)
+    scope=target_inputs(s)
+    cache={}
+    for k,n in nodes.items():
+        if not n.get('source') or n['state']==WAIT:continue
+        if k not in scope and not edit:
+            n['deferred']=True
+            continue
+        n.pop('deferred',None)
+        path=n['source']
+        if path not in cache:cache[path]=version(root,path)
+        if cache[path]!=n['revision']:
+            dirty.add(k)
+            if n.get('pointer') and not n['deps']:
+                flag,file_rev=observe(root,n['source'],n['pointer'],n['expected'])
+                n.update(state=flag,revision=file_rev)
+            else:n.update(state=WAIT,proof='source.changed')
+    for k in order:
+        if k not in dirty:continue
+        n=nodes[k]
+        values=[val(nodes,d) for d in n['deps']]
+        if n['op']!='fact':n['state']=combine(n['op'],values)
+        elif n['deps'] and (not edit or k!=edit[0] or any(v!=PASS for v in values)):
+            n.update(state=WAIT,proof='recheck')
+        dirty.update(rev.get(k,()))
+    if dirty:
+        s['status']='open'
+        s.pop('reason',None)
+        s['history']=(s['history']+[sorted(dirty)])[-12:]
+    return sorted(dirty.intersection(target_inputs(s)))
+def summary(s):
+    nodes=s['nodes'];todo=list(s['goals']);seen=set();causes=[]
+    while todo:
+        k=todo.pop()
+        if k in seen:continue
+        seen.add(k)
+        n=nodes.get(k)
+        if val(nodes,k)==PASS:continue
+        if not n or n['op']=='fact':
+            causes.append([k,val(nodes,k)])
+        if n:
+            # At an ALL failure or ANY unknown, show only the inputs responsible.
+            if n['op']=='fact':todo.extend(n['deps'])
+            else:todo.extend(d for d in n['deps'] if val(nodes,d)==n['state'])
+    return {'status':s['status'],'goals':{k:val(nodes,k) for k in s['goals']},'issues':causes}
+def coverage(s):
+    """Trace each required result to leaf evidence, retaining unresolved alternatives."""
+    rows={}
+    for goal in s['goals']:
+        todo=[goal];seen=set();leaves=[]
+        while todo:
+            k=todo.pop()
+            if k in seen:continue
+            seen.add(k);n=s['nodes'].get(k)
+            if not n:
+                leaves.append([k,WAIT,'missing']);continue
+            if n['op']=='fact':
+                leaves.append([k,n['state'],n['proof'] if n['state']!=WAIT else 'unverified'])
+            todo.extend(n['deps'])
+        rows[goal]={'op':s['nodes'].get(goal,{}).get('op','missing'),'evidence':leaves}
+    return rows
+def consistent(s):
+    v=list(summary(s)['goals'].values());a=s['status']
+    if a=='verified':return all(x==PASS for x in v)
+    if a=='infeasible':return all(x==FAIL for x in v) and bool(s.get('reason'))
+    if a=='needs_input':return WAIT in v and bool(s.get('reason'))
+    return a=='unverified' and bool(s.get('reason'))
+def signature(cmd):return digest(cmd.encode())
+def apply(s,root,a):
+    mode=a.action
+    if mode=='begin':
+        require(not s or not s['active'] or consistent(s),'active task exists, resume or close it first')
+        s.clear();s.update(blank(a.goals))
+    elif mode=='resume':
+        s.update(active=True,status='open',retry=0,wake=True)
+    elif mode=='coverage':
+        refresh(s,root)
+        return coverage(s)
+    elif mode!='show':require(s['active'],'inactive task, use resume')
+    changes=refresh(s,root)
+    if mode=='fact':
+        name=ident(a.id);dep=[ident(k) for k in a.after]
+        proof=ident(a.proof)
+        require(a.state==WAIT or all(val(s['nodes'],k)==PASS for k in dep),'prerequisite not ready')
+        n=dict(op='fact',state=a.state,proof=proof,deps=dep)
+        if a.source:
+            require(not Path(a.source).is_absolute(),'use project-relative source')
+            rev=version(root,a.source)
+            require(rev is not None or a.state==WAIT,'source unavailable')
+            n.update(source=a.source,revision=rev)
+        if a.pointer is not None or a.expect_json is not None:
+            require(a.source and a.pointer and a.expect_json is not None,'source pointer and expectation required')
+            def exact(text):
+                from decimal import Decimal
+                out=float(text)
+                require(Decimal(str(out))==Decimal(text),'precision loss')
+                return out
+            expected=digest(json.dumps(json.loads(a.expect_json,parse_float=exact),sort_keys=True,allow_nan=False,separators=(',',':')).encode())
+            actual,rev=observe(root,a.source,a.pointer,expected)
+            require(a.state==actual,'evidence mismatch')
+            n.update(revision=rev,pointer=a.pointer,expected=expected)
+        changes+=refresh(s,root,(name,n))
+    if mode=='link':
+        name=ident(a.id);dep=list(dict.fromkeys(ident(k) for k in a.inputs))
+        n=dict(op=a.op,state=combine(a.op,[val(s['nodes'],x) for x in dep]),deps=dep)
+        changes+=refresh(s,root,(name,n))
+    if mode=='guard':
+        gate=ident(a.id)
+        require(gate in s['nodes'],'register gate first')
+        sig=signature(a.command)
+        g=dict(gate=gate,once=a.once,used=False)
+        prev=s['guards'].get(sig)
+        if prev:require((gate,a.once)==(prev['gate'],prev['once']),'duplicate guard')
+        else:s['guards'][sig]=g
+    if mode=='close':
+        s['status']=a.status
+        if a.reason:s['reason']=ident(a.reason)
+        require(consistent(s),'conclusion not supported by registered goals')
+    r=summary(s)
+    if changes:r['changed']=sorted(set(changes))
+    return r
+
+def context(event,message):
+    return {'hookSpecificOutput':{'hookEventName':event,'additionalContext':message}}
+def deny(reason):
+    return {'hookSpecificOutput':{'hookEventName':'PreToolUse','permissionDecision':'deny','permissionDecisionReason':reason}}
+def brief(s,force=False):
+    v=summary(s)
+    current={'goals':v['goals'],'issues':dict(v['issues'])}
+    previous=s.get('snapshot')
+    if force or s['wake'] or not previous:
+        s['snapshot']=current
+        change=current
+        mode='base'
+    else:
+        mode='delta'
+        change={part:{k:now.get(k) for k in sorted(set(now)|set(previous[part]))
+                      if now.get(k)!=previous[part].get(k)} for part,now in current.items()}
+    msg={'g':dict(list(change['goals'].items())[:5]),'i':dict(list(change['issues'].items())[:4])}
+    if len(change['goals'])>5 or len(change['issues'])>4:msg['more']='show'
+    return mode+' '+json.dumps(msg,separators=(',',':'))
+def hook(root,e):
+    kind=e['hook_event_name']
+    if kind=='UserPromptSubmit' and re.match(r'^\s*(?:\$loop-transformer-v6\s+)?loop full\b',e.get('prompt',''),re.I):
+        modes=[]
+        p=e['prompt'].casefold()
+        for pattern,label in (
+            ('поправ|измен|исключ|исправ|amend|revis|override|exception','recheck affected links'),
+            ('повтор|попыт|эффект|retry|timeout|resubmit','verify prior effect'),
+            ('сжати|возобнов|продолж|resume|compact|recover','restore evidence')):
+            if re.search(pattern,p):modes.append(label)
+        focus=modes or ['check prerequisites']
+        with locked(root,e['session_id']) as old:
+            if not old or not old['active']:
+                return context(kind,'Full: '+', '.join(focus))
+            changed=refresh(old,root)
+            last=old.get('routes',[])
+            old['routes']=focus
+            fresh=[a for a in focus if a not in last] if not old['wake'] else focus
+            if old['wake'] or changed:
+                fresh.append(brief(old))
+                old['wake']=False
+            if fresh:return context(kind,'Full: '+', '.join(fresh))
+            return
+    with locked(root,e['session_id']) as s:
+        if not s or not s['active']:return
+        if kind=='PostModelRequest':
+            s['requests']+=1
+            return
+        if kind in ('PreCompact','PostCompact'):
+            s['wake']=True
+            return
+        dirty=refresh(s,root)
+        note=brief(s) if kind in ('PreToolUse','PostToolUse','UserPromptSubmit') and (s['wake'] or dirty) else None
+        if kind in ('PreToolUse','PostToolUse','UserPromptSubmit'):
+            inp=e.get('tool_input')
+            cmd=(inp.get('command') or inp.get('cmd')) if isinstance(inp,dict) else None
+            g=s['guards'].get(signature(cmd)) if isinstance(cmd,str) and e.get('tool_name') in ('Bash','exec_command','shell_command') else None
+            if g:
+                k=ident(g['gate'])
+                if kind=='PreToolUse':
+                    if val(s['nodes'],k)!=PASS:return deny('Loop v6 | prerequisite '+k+' is '+val(s['nodes'],k))
+                    if g['once'] and g['used']:return deny('Loop v6 | attempt already reserved, verify prior outcome')
+                    g['used']=True
+                else:
+                    res=e.get('tool_response')
+                    code=res.get('exit_code') if isinstance(res,dict) else None
+                    s['calls'][signature(cmd)]={'gate':k,'exit':code if type(code)==int else None}
+                    if type(code)==int and code!=0:
+                        note='Loop v6 | command failed. Check the affected result before accepting it.'
+                        s['status']='open'
+            if note:
+                s['wake']=False
+                return context(kind,note)
+        if kind=='Stop':
+            if consistent(s):
+                s['active']=False
+                return
+            if s['retry'] or e.get('stop_hook_active',False):
+                s.update(active=False,status='unverified',reason='retry.limit')
+                return {'systemMessage':'Loop v6 | Unverified. Stop.'}
+            s['retry']=1
+            return {'decision':'block','reason':brief(s,True)+' | Finish or correct the affected checks only. Close with the supported outcome, including needs_input or unverified when appropriate.'}
+        if kind=='SessionEnd':
+            s['active']=False
+
+def parse():
+    cli=argparse.ArgumentParser(description=__doc__)
+    cli.add_argument('--root',default='.')
+    cli.add_argument('--session',default=os.getenv('CODEX_THREAD_ID'))
+    sub=cli.add_subparsers(dest='action',required=True)
+    for k in ('hook','show','resume','coverage'):sub.add_parser(k)
+    sub.add_parser('begin').add_argument('goals',nargs='+')
+    p=sub.add_parser('fact')
+    p.add_argument('id');p.add_argument('state',choices=[PASS,FAIL,WAIT]);p.add_argument('proof')
+    p.add_argument('--after',nargs='+',default=[]);p.add_argument('--source')
+    p.add_argument('--pointer');p.add_argument('--expect-json')
+    p=sub.add_parser('link')
+    p.add_argument('id');p.add_argument('op',choices=['any','all']);p.add_argument('inputs',nargs='+')
+    p=sub.add_parser('guard')
+    p.add_argument('id');p.add_argument('command');p.add_argument('--once',action='store_true')
+    p=sub.add_parser('close')
+    p.add_argument('status',choices=sorted(TERM));p.add_argument('reason',nargs='?')
+    return cli.parse_args()
+def main():
+    a=parse();root=Path(a.root).resolve()
+    try:
+        if a.action=='hook':
+            event=json.load(sys.stdin)
+            r=hook(root,event)
+        else:
+            require(a.session,'set --session or CODEX_THREAD_ID')
+            with locked(root,a.session,a.action=='begin') as s:
+                require(s is not None,'no task here')
+                r=apply(s,root,a)
+        if r is not None:print(json.dumps(r,ensure_ascii=False,separators=(',',':')))
+        return 0
+    except (OSError,ValueError,TypeError,KeyError,AttributeError,IndexError) as err:
+        if a.action=='hook':
+            print(json.dumps({'systemMessage':'Loop v6 | invalid or unreadable local state. Verification is unavailable.'}))
+            return 0
+        print('Loop v6:',err,file=sys.stderr);return 1
+if __name__=='__main__':sys.exit(main())
