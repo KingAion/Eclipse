@@ -2,6 +2,10 @@
 .loop-v*/
 .codex/
 .agents/
+.claude/
+.gemini/
+.opencode/
+.hermes/
 .env
 .env.*
 *.pem

@@ -130,8 +130,50 @@ def install_file(path, data, boundary):
         file.write(data)
 
 
+def mode_files(host, base, legacy_prompts=False):
+    """Render client-native, per-request shortcuts from a single pair of prompts."""
+    modes = json.loads((ROOT / "scripts/modes.json").read_text(encoding="utf-8"))
+    full_source = {
+        "codex": "Use ../eclipse-v6/references/full.md relative to this skill.",
+        "claude": "Use ${CLAUDE_SKILL_DIR}/../eclipse-v6/references/full.md.",
+        "hermes": "Use skill_view(name='eclipse-v6', path='references/full.md').",
+        "gemini": "Activate the eclipse-v6 skill and read references/full.md from its directory.",
+        "opencode": "Load eclipse-v6 with the skill tool, then read references/full.md from its directory.",
+    }
+    for mode in ("light", "full"):
+        name = "eclipse-" + mode
+        desc = modes[mode]["description"]
+        body = modes[mode]["prompt"]
+        if mode == "full":
+            body += " " + full_source[host] + " Resolve controller paths from eclipse-v6."
+        header = f"---\nname: {name}\ndescription: {json.dumps(desc)}\n"
+        if host == "gemini":
+            prompt = body + "\n\nTask:\n{{args}}"
+            command = f"description = {json.dumps(desc)}\nprompt = {json.dumps(prompt)}\n"
+            yield base / "commands" / (name + ".toml"), command.encode()
+        elif host == "opencode":
+            command = f"---\ndescription: {json.dumps(desc)}\n---\n\n{body}\n\nTask:\n$ARGUMENTS\n"
+            yield base / "commands" / (name + ".md"), command.encode()
+        else:
+            target = base / "skills" / name
+            if host == "claude":
+                header += "disable-model-invocation: true\n"
+                body += "\n\nTask:\n$ARGUMENTS"
+            yield target / "SKILL.md", (header + "---\n\n" + body + "\n").encode()
+            if host == "codex":
+                yield target / "agents/openai.yaml", b"policy:\n  allow_implicit_invocation: false\n"
+                if legacy_prompts:
+                    prompt = f"---\ndescription: {json.dumps(desc)}\n---\n\n{modes[mode]['prompt']}\n"
+                    if mode == "full":
+                        prompt += "Use the installed eclipse-v6 skill and its references/full.md.\n"
+                    prompt += "\nTask:\n$ARGUMENTS\n"
+                    yield base / "prompts" / (name + ".md"), prompt.encode()
+
+
 def install(args):
     host = args.host
+    if args.legacy_prompts and not (host == "codex" and args.user):
+        raise ValueError("--legacy-prompts requires --host codex --user")
     if args.hooks and host == "hermes" and not args.user:
         raise ValueError("Hermes registers plugins in the profile. Use --host hermes --user --hooks.")
     if args.hooks and host != "hermes" and args.user:
@@ -147,8 +189,16 @@ def install(args):
         if shared.is_file():
             print("Gemini can prefer the existing .agents skill. Check /skills list before use.",
                   file=sys.stderr)
+    shortcuts = list(mode_files(host, base, args.legacy_prompts))
+    for path, data in shortcuts:
+        check_path(path, boundary)
+        if path.exists() and (not path.is_file() or path.read_bytes() != data):
+            raise ValueError(f"existing shortcut differs, refusing overwrite: {path}")
     install_tree(dest, package(host), boundary)
+    for path, data in shortcuts:
+        install_file(path, data, boundary)
     print("Eclipse:", dest)
+    print("Modes:", "$eclipse-light, $eclipse-full" if host == "codex" else "/eclipse-light, /eclipse-full")
     if not args.hooks:
         return
     if host == "hermes":
@@ -189,6 +239,8 @@ if __name__ == "__main__":
     scope.add_argument("--project", type=Path)
     scope.add_argument("--user", action="store_true")
     cli.add_argument("--hooks", action="store_true", help="add host-specific, optional event handlers")
+    cli.add_argument("--legacy-prompts", action="store_true",
+                     help="also install /prompts:eclipse-* for older Codex clients (user scope only)")
     try:
         install(cli.parse_args())
     except (ValueError, OSError) as exc:

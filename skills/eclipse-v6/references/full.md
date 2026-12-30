@@ -1,6 +1,6 @@
 # Full · linked work with authorized tools
 
-Only use this mode for a consequential multi-step task with tool access. Honor requests for analysis only. Work inline if writing local state is disallowed. Do not copy prompts, secrets, file content, shell output or private reasoning into the journal.
+Use this mode when explicitly requested or for a consequential multi-step task with tool access. Honor requests for analysis only. Work inline if tools or local writes are unavailable and identify unverified results. Do not copy prompts, secrets, file content, shell output or private reasoning into the journal.
 
 Use available checks relevant to this task. Route hints are advisory. Read decisive sections, overrides and cross-references, or the whole source for a complete audit. Block only dependents. Resolve missing evidence.
 

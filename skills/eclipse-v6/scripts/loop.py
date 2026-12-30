@@ -230,6 +230,7 @@ def apply(s,root,a):
         require(not s or not s['active'] or consistent(s),'active task exists, resume or close it first')
         s.clear();s.update(blank(a.goals))
     elif mode=='resume':
+        s.pop('light_turn',None)
         s.update(active=True,status='open',retry=0,wake=True)
     elif mode=='coverage':
         refresh(s,root)
@@ -297,9 +298,26 @@ def brief(s,force=False):
     msg={'g':dict(list(change['goals'].items())[:5]),'i':dict(list(change['issues'].items())[:4])}
     if len(change['goals'])>5 or len(change['issues'])>4:msg['more']='show'
     return mode+' '+json.dumps(msg,separators=(',',':'))
+
+MODE_PREFIX = re.compile(
+    r'^\s*(?:(?:/prompts:|[/$@])eclipse-|(?:[$/@]?eclipse-v6\s+)?loop\s+)'
+    r'(light|full)(?=\s|[.,:!?]|$)', re.I)
+
+def requested_mode(prompt):
+    match=MODE_PREFIX.match(prompt) if isinstance(prompt,str) else None
+    return match[1].lower() if match else None
+
 def hook(root,e):
     kind=e['hook_event_name']
-    if kind=='UserPromptSubmit' and re.match(r'^\s*(?:\$eclipse-v6\s+)?loop full\b',e.get('prompt',''),re.I):
+    mode=requested_mode(e.get('prompt','')) if kind=='UserPromptSubmit' else None
+    if mode=='light':
+        note='Eclipse Light: check inline for this turn.'
+        with locked(root,e['session_id']) as old:
+            if old and old['active']:
+                old['light_turn']=True
+                note+=' Leave the Full task pending.'
+        return context(kind,note)
+    if mode=='full':
         modes=[]
         p=e['prompt'].casefold()
         for pattern,label in (
@@ -311,6 +329,7 @@ def hook(root,e):
         with locked(root,e['session_id']) as old:
             if not old or not old['active']:
                 return context(kind,'Full: '+', '.join(focus))
+            if old.pop('light_turn',False):old['wake']=True
             changed=refresh(old,root)
             last=old.get('routes',[])
             old['routes']=focus
@@ -322,6 +341,11 @@ def hook(root,e):
             return
     with locked(root,e['session_id']) as s:
         if not s or not s['active']:return
+        if kind=='UserPromptSubmit' and s.pop('light_turn',False):s['wake']=True
+        # Light suppresses the Full completion retry, never a registered command guard.
+        if s.get('light_turn'):
+            if kind in ('PostModelRequest','Stop'):return
+            if kind in ('PreToolUse','PostToolUse') and not s['guards']:return
         if kind=='PostModelRequest':
             s['requests']+=1
             return
@@ -329,7 +353,7 @@ def hook(root,e):
             s['wake']=True
             return
         dirty=refresh(s,root)
-        note=brief(s) if kind in ('PreToolUse','PostToolUse','UserPromptSubmit') and (s['wake'] or dirty) else None
+        note=brief(s) if not s.get('light_turn') and kind in ('PreToolUse','PostToolUse','UserPromptSubmit') and (s['wake'] or dirty) else None
         if kind in ('PreToolUse','PostToolUse','UserPromptSubmit'):
             inp=e.get('tool_input')
             cmd=(inp.get('command') or inp.get('cmd')) if isinstance(inp,dict) else None
@@ -347,7 +371,7 @@ def hook(root,e):
                     if type(code)==int and code!=0:
                         note='Eclipse v6 | command failed. Check the affected result before accepting it.'
                         s['status']='open'
-            if note:
+            if note and not s.get('light_turn'):
                 s['wake']=False
                 return context(kind,note)
         if kind=='Stop':

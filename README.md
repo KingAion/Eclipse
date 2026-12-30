@@ -2,7 +2,9 @@
 
 **A Codex skill for decisions that depend on changing evidence.**
 
-[Quick start](#quick-start) · [Run the example](#run-the-example) · [Full protocol](skills/eclipse-v6/references/full.md) · [Русская версия](i18n/README.ru.md)
+[Русская версия](i18n/README.ru.md) · [Install](INSTALL.md) · [Light and Full](INSTALL.md#modes) · [Quick start](#quick-start) · [Demo](#run-the-example) · [How it works](#how-it-works)
+
+[Codex](INSTALL.md#codex) · [Claude Code](INSTALL.md#claude-code) · [Gemini CLI](INSTALL.md#gemini-cli) · [OpenCode](INSTALL.md#opencode) · [Hermes Agent](INSTALL.md#hermes-agent)
 
 A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? Eclipse keeps the backup open, flags the missing confirmation and preserves unrelated checks.
 
@@ -88,6 +90,8 @@ See the [skill instructions](skills/eclipse-v6/SKILL.md) and [controller protoco
 - The skill works through instructions and local tools. It has no access to model weights or internal attention.
 
 ## Development
+
+[Skill](skills/eclipse-v6/SKILL.md) · [v6 notes](docs/v6.md) · [Controller](skills/eclipse-v6/scripts/loop.py) · [Adapters](adapters/) · [Modes](scripts/modes.json) · [Installer](scripts/install.py) · [Tests](tests/)
 
 ```sh
 python3 -B -m unittest discover -s tests -v

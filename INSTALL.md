@@ -1,59 +1,92 @@
-# Eclipse v6 для Codex
+# Install Eclipse
 
-Сборка для Python 3.9+ на macOS и Linux. Локальный контроллер использует стандартную библиотеку. Вариант получен последовательным отбором на трёх фиксированных задачах. Включены H1, H2, H3, H5, H6, H7.
+[Русский](i18n/INSTALL.ru.md) · [Home](README.md) · [Modes](#modes) · [Updates](#updates) · [v6 notes](docs/v6.md)
 
-## Подключение
+[Codex](#codex) · [Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [OpenCode](#opencode) · [Hermes Agent](#hermes-agent)
 
-В распакованном каталоге с этим документом можно установить скилл в выбранный проект.
-
-```sh
-python3 -B scripts/install.py --project "/путь/к/проекту"
-```
-
-Для обработки событий сессии и проверки зарегистрированных команд предусмотрена установка с дополнительными определениями хуков.
+Use Python 3.9+ on macOS or Linux. The installer uses the standard library. The target client must already be installed.
 
 ```sh
-python3 -B scripts/install.py --project "/путь/к/проекту" --hooks
+git clone https://github.com/KingAion/Eclipse.git
+cd Eclipse
 ```
 
-Установщик помещает файлы в .agents/skills/eclipse-v6. При несовпадении уже установленных файлов он остановится. Чужие hooks.json не перезаписываются. При наличии конфигурации создаётся отдельный файл hooks.loop-v6.candidate.json. В таком случае объедините нужные записи вручную. Проверьте конфигурацию проекта и одобрите только нужные хуки через /hooks. При обновлении проверьте, что для каждого события включён только один обработчик Eclipse и его путь ведёт в каталог `eclipse-v6`. Сборка не переносит старые журналы.
+Run the command for your client **from the Eclipse folder**. Replace `/path/to/project` with an existing project. To install for your account, replace `--project "/path/to/project"` with `--user`. Reopen the target project after installation.
 
-## Использование
+## Modes
 
-Для текстовой проверки достаточно `$eclipse-v6`. Для полного протокола начните сообщение с `$eclipse-v6 Loop Full`. Подсказки зависят от того, какие события клиент передаёт обработчику. Без хуков сценарии управления можно вызывать вручную. Команда guard без обработчика PreToolUse не перехватывает действия.
+Start your message with one command, then add your task. A shortcut selects the Eclipse workflow for that request. It leaves the model's reasoning settings unchanged.
 
-Запускайте `python3 -I -B .agents/skills/eclipse-v6/scripts/loop.py` из проекта. Вне сессии задайте `--session <ID>` перед командой. Для новой задачи открывайте отдельный журнал. Подробный протокол находится в [references/full.md](skills/eclipse-v6/references/full.md).
+| Mode | Codex | Other clients | When to use it |
+| --- | --- | --- | --- |
+| Light | `$eclipse-light` | `/eclipse-light` | Check a premise in chat without opening a new journal. |
+| Full | `$eclipse-full` | `/eclipse-full` | Check linked decisions and evidence across files. The agent can use a local journal with permission. |
 
-## Что включено в сборку
+```text
+/eclipse-light Can we promise Friday if the only available pickup is Monday?
+/eclipse-full Check the new schedule against our contract. List commitments we can still meet.
+```
 
-### H1 · Фокус до решения
+Without write access, Full can report the checks it could perform inline. Optional event handlers require a separate installation flag. Review their commands and paths before enabling them. An existing command guard remains active during a Light request.
 
-По фразам явного запроса Loop Full выбирает до трёх коротких подсказок. В пределах активного журнала повторяет только вновь появившиеся подсказки. Условия исходной задачи остаются доступными. Это локальный набор признаков. Семантический поиск по произвольному каталогу не подключался.
+## Codex
 
-### H2 · Покрытие требований
+```sh
+python3 -B scripts/install.py --host codex --project "/path/to/project"
+```
 
-Команда coverage связывает зарегистрированные цели с проверяемыми фактами и их доказательствами. Отмечает отсутствующие связи. Полноту списка требований сначала проверяет сам агент. Стенд вызывал coverage локально. Его полный служебный вывод не передавался модели. Потерянное при вводе требование контроллер не обнаружит самостоятельно.
+Run `/skills` or type `$eclipse-light` or `$eclipse-full`. The original `$eclipse-v6` and `$eclipse-v6 Loop Full` remain available. Look under `.agents/skills/` in the project or `$CODEX_HOME/skills/` for a user install (default `~/.codex/skills/`). [Codex skills](https://developers.openai.com/codex/skills/)
 
-### H3 · Пересчёт зависимостей
+For a slash-style **terminal** command, run the optional [Node.js launcher](scripts/eclipse.js) from the installed project. Replace the path with your checkout. It opens Codex CLI with the corresponding skill selected in the prompt. It does not add a menu item.
 
-При обычном чтении ограничивает проверку источников входами активных целей и допусков. Повторно использует версию одного файла внутри прохода. При правке расширяет проверку. Учитывает все входы слияния, в сводке оставляет решающие. Граф и связи заданы явно. Выигрыш по токенам не доказывает ускорение алгоритма. Проверка структуры по-прежнему обходит граф.
+```sh
+node /path/to/Eclipse/scripts/eclipse.js /eclipse-light "Check the deadline"
+node /path/to/Eclipse/scripts/eclipse.js /eclipse-full "Verify the revised contract"
+```
 
-### H5 · Проверка квитанции
+Clients that still support [deprecated custom prompts](https://developers.openai.com/codex/custom-prompts/) can use `python3 -B scripts/install.py --host codex --user --legacy-prompts`. Restart the client and look for `/prompts:eclipse-light` and `/prompts:eclipse-full`.
 
-Проверяет конкретное значение по указателю в локальном JSON и версии файла. Для независимого факта проверка повторяется при изменении источника. Пропущенное поле остаётся неизвестным. Проверено равенство по известному пути. Истинность исходного документа и правильность выбора поля требуют отдельной проверки.
+Optional project hooks use `--hooks` and `.codex/hooks.json`. Review them in `/hooks` where available.
 
-### H6 · Завершение проверки
+## Claude Code
 
-Сокращает инструкцию завершения. Сверяет обязательства и доказательства в обе стороны, сохраняет числа, единицы и отрицания. Укорочено сообщение о пределе повторов. Проверка смысла перед отправкой остаётся инструкцией модели. Контроллер не перехватывает готовый текст ответа.
+```sh
+python3 -B scripts/install.py --host claude --project "/path/to/project"
+```
 
-### H7 · Восстановление контекста
+Type `/eclipse-light` or `/eclipse-full`. Both commands are explicit [Claude Code skills](https://code.claude.com/docs/en/skills) in `.claude/skills/`. A user install uses `~/.claude/skills/` or `$CLAUDE_CONFIG_DIR/skills/`. Optional project hooks use `--hooks` and `.claude/settings.local.json`.
 
-После сжатия фиксирует базовую сводку. Изменения целей и проблем передаются относительно неё. При неполной сводке нужно прочитать полное состояние для того же проекта и сеанса. Воспроизведены события сжатия и изменения состояния в одном журнале. Перенос между настоящими клиентскими сессиями не проверялся.
+## Gemini CLI
 
-## Адресное доказательство
+```sh
+python3 -B scripts/install.py --host gemini --project "/path/to/project"
+```
 
-Для локального receipt.json можно зарегистрировать `fact witness pass receipt.units --source receipt.json --pointer /result/units --expect-json 411`. Это пример из задачи B. Начальный статус должен совпасть с проверкой. Изменение уже подтверждённого независимого факта вызывает повторное чтение. Отсутствие поля, недоступность и неоднозначность требуют явной проверки. Для неизвестного состояния нужно обновить факт вручную. Передавайте только несекретные данные. Ожидание указывается в аргументе командной строки.
+Use `/commands list`, then `/eclipse-light` or `/eclipse-full`. The [TOML commands](https://geminicli.com/docs/cli/custom-commands/) live in `.gemini/commands/` and the skill in `.gemini/skills/`. A user install uses `~/.gemini/`. If another copy is present under `.agents/skills/`, check which one is active with `/skills list`. Optional project hooks use `--hooks` and `.gemini/settings.json`.
 
-## Область действия
+## OpenCode
 
-Журнал расположен в .loop-v6/ внутри проекта. Ограничения распространяются на зарегистрированные команды соответствующего сеанса. Успех процесса сам по себе не подтверждает корректность результата. Сборка не изменяет параметры модели или её внутреннюю архитектуру.
+```sh
+python3 -B scripts/install.py --host opencode --project "/path/to/project"
+```
+
+Use `/eclipse-light` or `/eclipse-full`. The [Markdown commands](https://opencode.ai/docs/commands/) live in `.opencode/commands/` and the skill in `.opencode/skills/`. A user install uses `~/.config/opencode/` or `$XDG_CONFIG_HOME/opencode/`. Optional project flag `--hooks` installs `.opencode/plugins/eclipse-v6.js`. Close Full tasks explicitly. This adapter has no Stop check.
+
+## Hermes Agent
+
+```sh
+python3 -B scripts/install.py --host hermes --user
+```
+
+Start Hermes or run `/reload skills`, then `/eclipse-light` or `/eclipse-full`. The [skills](https://hermesagent.com/docs/user-guide/features/skills) live in `$HERMES_HOME/skills/` (default `~/.hermes/skills/`). For project skills use `--project "/path/to/project"` instead of `--user` in a trusted workspace that enables project skills.
+
+The optional plugin requires `--user --hooks`. Review `~/.hermes/plugins/eclipse-v6/` in your profile. Run `hermes plugins enable eclipse-v6`, then start `ECLIPSE_ROOT="$PWD" hermes` **in the intended local project**. Close Full tasks explicitly. Keep this integration off for remote terminals.
+
+## Updates
+
+- Reinstalling identical files is safe. If an installed file differs, the installer stops. Back up the existing Eclipse folders outside client discovery paths before replacing them. Move only `eclipse-v6`, `eclipse-light`, `eclipse-full` and their corresponding command or plugin files. Keep unrelated client settings intact.
+- Existing Codex, Claude Code and Gemini hook settings are preserved. Review the adjacent `*.candidate.json` file when present. Merge the required entries once and verify their absolute paths after a move.
+- To uninstall, disable the Eclipse hooks or plugin, remove only the Eclipse entries from client settings and move the installed Eclipse files out of the paths above. The project journal `.loop-v6/` stays local. Keep secrets out of journal IDs and command arguments.
+- To test the controller offline, run `python3 -B examples/delivery.py` in the checkout. The expected sequence is `pass → unknown → pass`.
+
+[Installer](scripts/install.py) · [Mode definitions](scripts/modes.json) · [Adapters](adapters/) · [Example](examples/delivery.py) · [Full protocol](skills/eclipse-v6/references/full.md) · [Tests](tests/)

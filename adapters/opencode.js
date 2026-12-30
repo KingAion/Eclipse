@@ -7,7 +7,7 @@ const argv = /* ECLIPSE_ARGV */ null
 
 function call(sessionID, kind, fields) {
   if (!sessionID || !argv) return {}
-  const explicit = kind === "UserPromptSubmit" && /^\s*(?:[$/@]?eclipse-v6\s+)?loop full\b/i.test(fields.prompt)
+  const explicit = kind === "UserPromptSubmit" && /^\s*(?:[$/@]eclipse-|loop\s+|eclipse-v6\s+)/i.test(fields.prompt)
   if (!explicit && !existsSync(join(argv[argv.length - 1], ".loop-v6"))) return {}
   return new Promise(resolve => {
     const child = execFile(argv[0], argv.slice(1), { timeout: 3000 }, (error, stdout) => {

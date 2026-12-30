@@ -3,7 +3,6 @@ import hashlib
 import importlib.util
 import json
 from pathlib import Path
-import re
 import sys
 
 spec = importlib.util.spec_from_file_location("eclipse_controller", Path(__file__).with_name("loop.py"))
@@ -23,7 +22,6 @@ EVENTS = {
 }
 SHELLS = {"claude": {"Bash"}, "gemini": {"run_shell_command"},
           "opencode": {"bash", "shell"}, "hermes": {"terminal"}}
-FULL = re.compile(r"^\s*(?:[$/@]?eclipse-v6\s+)?loop full\b", re.I)
 
 
 def convert(host, root, event):
@@ -36,9 +34,9 @@ def convert(host, root, event):
     key = host + "-" + hashlib.sha256(session.encode()).hexdigest()[:24]
     data = {"hook_event_name": kind, "session_id": key}
     prompt = event.get("prompt") or ""
-    explicit = kind == "UserPromptSubmit" and FULL.match(prompt)
+    mode = controller.requested_mode(prompt) if kind == "UserPromptSubmit" else None
     if kind == "UserPromptSubmit":
-        data["prompt"] = FULL.sub("Loop Full", prompt, count=1)
+        data["prompt"] = prompt
     if kind in COMMON[1:]:
         if event.get("tool_name") not in SHELLS[host]:
             return {}
@@ -56,7 +54,7 @@ def convert(host, root, event):
     fields = result.get("hookSpecificOutput", {})
     reason = fields.get("permissionDecisionReason") if fields.get("permissionDecision") == "deny" else None
     note = fields.get("additionalContext", "")
-    if explicit or (kind == "UserPromptSubmit" and note):
+    if mode == "full" or (kind == "UserPromptSubmit" and mode != "light" and note):
         note = (note + " | " if note else "") + "Eclipse: use --session " + key + " for this project."
     if host == "gemini":
         if reason or result.get("decision") == "block":

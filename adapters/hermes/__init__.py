@@ -14,7 +14,7 @@ def call(kind, session_id, **fields):
     if not session_id or not root or not Path(root).is_absolute() or not Path(root).is_dir():
         return {}
     explicit = kind == "UserPromptSubmit" and re.match(
-        r"^\s*(?:[$/@]?eclipse-v6\s+)?loop full\b", fields.get("prompt", ""), re.I
+        r"^\s*(?:[$/@]eclipse-|loop\s+|eclipse-v6\s+)", fields.get("prompt", ""), re.I
     )
     if not explicit and not (Path(root) / ".loop-v6").is_dir():
         return {}

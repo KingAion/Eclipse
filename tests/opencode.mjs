@@ -8,7 +8,7 @@ const { default: plugin } = await import("data:text/javascript;base64," + Buffer
 assert.equal(plugin.id, "eclipse-v6")
 for (const generation of ["v1", "v2"]) {
   const sessionID = "test-" + generation
-  const prompt = "@eclipse-v6 Loop Full. Check exception."
+  let prompt = "/eclipse-light Check once."
   const cmd = "echo sample"
   let send, before, after
   if (generation === "v2") {
@@ -34,6 +34,8 @@ for (const generation of ["v1", "v2"]) {
     before = () => hooks["tool.execute.before"](event, {args: { command: cmd }})
     after = () => hooks["tool.execute.after"]({...event, args: {command: cmd}}, {metadata: {exit: 0}})
   }
+  assert.match(await send(), /Eclipse Light/)
+  prompt = generation === "v2" ? "/eclipse-full Check exception." : "@eclipse-v6 Loop Full. Check exception."
   const note = await send()
   assert.match(note, /recheck affected/)
   const key = note.match(/--session (opencode-[0-9a-f]+)/)[1]

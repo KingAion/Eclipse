@@ -55,6 +55,17 @@ class SkillTest(unittest.TestCase):
                 else:
                     self.assertEqual(out, "")
 
+    def test_mode_prefixes_are_explicit_and_do_not_create_journals(self):
+        def ask(prompt):
+            event = dict(hook_event_name="UserPromptSubmit", session_id="demo", prompt=prompt)
+            return self.loop("hook", data=json.dumps(event)).get("hookSpecificOutput", {}).get("additionalContext", "")
+        for start in ("$", "/", "/prompts:"):
+            self.assertIn("Light", ask(start + "eclipse-light Check now"))
+            self.assertIn("Full", ask(start + "eclipse-full Check now"))
+        for prompt in ("$eclipse-full-name", "Describe /eclipse-light", "Loop Fully", "Do it", None):
+            self.assertEqual(ask(prompt), "")
+        self.assertFalse((self.project / ".loop-v6").exists())
+
     def test_user_install_uses_eclipse_id(self):
         self.invoke(ROOT / "scripts/install.py", "--user")
         installed = self.project / "home/skills/eclipse-v6"

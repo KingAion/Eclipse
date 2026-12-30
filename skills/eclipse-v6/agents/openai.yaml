@@ -1,4 +1,4 @@
 interface:
   display_name: "Eclipse"
-  short_description: "Проверка связанных решений, ограничений и поправок"
-  default_prompt: "Примени $eclipse-v6 и проверь, какие выводы изменятся после поправки."
+  short_description: "Check linked decisions when requirements change"
+  default_prompt: "Use $eclipse-v6 to check which conclusions change after this amendment."

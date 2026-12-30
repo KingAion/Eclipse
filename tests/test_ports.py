@@ -220,10 +220,11 @@ class Ports(unittest.TestCase):
         plugin.register(Context())
         self.assertEqual(set(callbacks), {"pre_llm_call", "pre_tool_call", "post_tool_call"})
         with patch.dict(os.environ, self.env, clear=True):
-            def ask():
-                return callbacks["pre_llm_call"](session_id="agent-1", user_message="/eclipse-v6 Loop Full")
+            def ask(message="/eclipse-full Test"):
+                return callbacks["pre_llm_call"](session_id="agent-1", user_message=message)
             self.assertIsNone(ask())
             os.environ["ECLIPSE_ROOT"] = str(self.root)
+            self.assertIn("Eclipse Light", ask("/eclipse-light Test")["context"])
             sid = self.session(ask()["context"])
             self.loop(dest, sid, "begin", "go")
             self.loop(dest, sid, "fact", "go", "fail", "not.ready")
@@ -245,3 +246,111 @@ class Ports(unittest.TestCase):
         path = self.root / ".opencode/plugins/eclipse-v6.js"
         self.run_cli("node", ROOT / "tests/opencode.mjs", path, sys.executable,
                      dest / "scripts/loop.py")
+
+    def test_native_mode_shortcuts_in_both_scopes(self):
+        modes = json.loads((ROOT / "scripts/modes.json").read_text())
+        self.assertEqual(set(modes), {"light", "full"})
+        for host in HOSTS:
+            for user in (False, True):
+                with self.subTest(host=host, user=user):
+                    dest = self.install(host, user=user)
+                    base = dest.parent.parent
+                    for mode, template in modes.items():
+                        name = "eclipse-" + mode
+                        if host == "gemini":
+                            raw = (base / "commands" / (name + ".toml")).read_text()
+                            if sys.version_info >= (3, 11):
+                                import tomllib
+                                data = tomllib.loads(raw)
+                            else:
+                                data = {k: json.loads(v) for k, v in
+                                        (line.split(" = ", 1) for line in raw.splitlines())}
+                            self.assertEqual(data["description"], template["description"])
+                            body = data["prompt"]
+                            self.assertEqual(body.count("{{args}}"), 1)
+                        else:
+                            folder = dest.parent / name
+                            path = (base / "commands" / (name + ".md") if host == "opencode"
+                                    else folder / "SKILL.md")
+                            _, header, body = path.read_text().split("---", 2)
+                            if host != "opencode":
+                                self.assertIn("name: " + name, header)
+                            if host == "claude":
+                                self.assertIn("disable-model-invocation: true", header)
+                            if host == "codex":
+                                policy = (folder / "agents/openai.yaml").read_text()
+                                self.assertIn("allow_implicit_invocation: false", policy)
+                            self.assertEqual(body.count("$ARGUMENTS"), int(host in ("opencode", "claude")))
+                        self.assertTrue(body.strip().startswith(template["prompt"]))
+                        self.assertEqual("references/full.md" in body, mode == "full")
+                        self.assertEqual("eclipse-v6" in body, mode == "full")
+                    self.assertFalse((base / "prompts").exists())
+
+    def test_legacy_prompts_require_codex_user_install(self):
+        cli = [sys.executable, "-B", ROOT / "scripts/install.py", "--legacy-prompts"]
+        self.run_cli(*cli, "--project", ".", fail=True)
+        self.run_cli(*cli, "--host", "claude", "--user", fail=True)
+        self.run_cli(*cli, "--user")
+        for mode in ("light", "full"):
+            path = self.home / ".codex/prompts" / ("eclipse-" + mode + ".md")
+            prompt = path.read_text().split("---", 2)[2].strip()
+            self.assertTrue(prompt.startswith("Loop " + mode.title()))
+            self.assertEqual(prompt.count("$ARGUMENTS"), 1)
+
+    def test_shortcut_conflicts_cannot_overwrite_or_partially_install(self):
+        for host, meta in HOSTS.items():
+            with self.subTest(host=host):
+                folder = self.root / meta
+                rel = {"gemini": "commands/eclipse-full.toml",
+                       "opencode": "commands/eclipse-full.md"}.get(host, "skills/eclipse-full/SKILL.md")
+                existing = folder / rel
+                existing.parent.mkdir(parents=True)
+                existing.write_text("custom")
+                self.install(host, fail=True)
+                self.assertEqual(existing.read_text(), "custom")
+                self.assertFalse((folder / "skills" / NAME).exists())
+                self.assertFalse(any(folder.rglob("eclipse-light*")))
+
+    def test_light_preserves_full_guards_and_recovery(self):
+        for host, prompt, stop, before, tool in (
+            ("claude", "UserPromptSubmit", "Stop", "PreToolUse", "Bash"),
+            ("gemini", "BeforeAgent", "AfterAgent", "BeforeTool", "run_shell_command"),
+        ):
+            with self.subTest(host=host):
+                dest = self.install(host, hooks=True)
+                def ask(text):
+                    answer = self.event(host, prompt, prompt=text)
+                    return answer.get("hookSpecificOutput", {}).get("additionalContext", "")
+                self.assertEqual(ask("Explain /eclipse-full"), "")
+                self.assertEqual(ask("/eclipse-fullish example"), "")
+                self.assertNotIn("--session", ask("/eclipse-light Check once"))
+                sid = self.session(ask("/eclipse-full Check delivery"))
+                self.loop(dest, sid, "begin", "go")
+                self.loop(dest, sid, "fact", "go", "unknown", "pending")
+                self.loop(dest, sid, "guard", "go", COMMAND)
+                self.assertIn("pending", ask("Loop Light. Quick question"))
+                denied = self.event(host, before, tool_name=tool, tool_input={"command": COMMAND})
+                self.assertEqual(denied.get("decision") or
+                                 denied["hookSpecificOutput"]["permissionDecision"], "deny")
+                self.assertEqual(self.event(host, stop), {})
+                note = ask("/eclipse-full Resume")
+                self.assertIn("base ", note)
+                self.assertEqual(self.session(note), sid)
+                result = self.event(host, stop)
+                self.assertEqual(result["decision"], "block" if host == "claude" else "deny")
+
+    @unittest.skipUnless(shutil.which("node"), "requires Node to test the terminal entry")
+    def test_codex_terminal_shortcuts_forward_one_literal_prompt(self):
+        # A local executable stand-in captures arguments. No model or credentials.
+        stub = self.home / "codex"
+        stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$#\" \"$1\" \"$2\"\n")
+        stub.chmod(0o700)
+        self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
+        cli = ["node", ROOT / "scripts/eclipse.js"]
+        task = 'Confirm "Friday" $(touch unexpected) --help'
+        for mode in ("light", "full"):
+            out = self.run_cli(*cli, "/eclipse-" + mode, task)
+            self.assertEqual(out.splitlines(), ["2", "--", "$eclipse-" + mode + " " + task])
+        self.assertFalse((self.root / "unexpected").exists())
+        self.run_cli(*cli, "/eclipse-light", fail=True)
+        self.run_cli(*cli, "/eclipse-fullx", task, fail=True)
