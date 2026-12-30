@@ -244,7 +244,7 @@ class Ports(unittest.TestCase):
     def test_opencode_native_plugin(self):
         dest = self.install("opencode", hooks=True)
         path = self.root / ".opencode/plugins/eclipse-v6.js"
-        self.run_cli("node", ROOT / "tests/opencode.mjs", path, sys.executable,
+        self.run_cli("node", ROOT / "tests/opencode/plugin.mjs", path, sys.executable,
                      dest / "scripts/loop.py")
 
     def test_native_mode_shortcuts_in_both_scopes(self):
@@ -354,3 +354,25 @@ class Ports(unittest.TestCase):
         self.assertFalse((self.root / "unexpected").exists())
         self.run_cli(*cli, "/eclipse-light", fail=True)
         self.run_cli(*cli, "/eclipse-fullx", task, fail=True)
+
+    def test_exact_installed_files_per_client(self):
+        cases = sorted((ROOT / "tests").glob("*/install.json"))
+        self.assertEqual({json.loads(p.read_text())["host"] for p in cases}, set(HOSTS))
+        for case in cases:
+            spec = json.loads(case.read_text())
+            host = spec["host"]
+            self.assertTrue((ROOT / case.parent.name / "client.json").is_file())
+            for scope in ("project", "user"):
+                with self.subTest(client=host, scope=scope):
+                    user = scope == "user"
+                    base = self.home if user else self.root
+                    # Keep project, profile and other clients out of the comparison.
+                    def snapshot():
+                        return {str(p.relative_to(base)) for p in base.rglob("*") if p.is_file()}
+                    before = snapshot()
+                    self.install(host, user=user)
+                    files = {spec[scope] + "/" + rel for rel in spec["files"]}
+                    self.assertEqual(snapshot() - before, files)
+                    if scope == spec["hook_scope"]:
+                        self.install(host, user=user, hooks=True)
+                        self.assertEqual(snapshot() - before, files | set(spec["hooks"]))

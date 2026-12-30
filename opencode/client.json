@@ -1,0 +1,8 @@
+{
+  "project": ".opencode",
+  "user": ".config",
+  "user_env": "XDG_CONFIG_HOME",
+  "user_subdir": "opencode",
+  "skill_hint": "OpenCode. Resolve supporting files relative to the base directory returned by the skill tool.",
+  "full_source": "Load eclipse-v6 with the skill tool, then read references/full.md from its directory."
+}

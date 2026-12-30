@@ -1,0 +1,17 @@
+{
+  "host": "claude",
+  "project": ".claude",
+  "user": ".claude",
+  "files": [
+    "skills/eclipse-v6/SKILL.md",
+    "skills/eclipse-v6/references/full.md",
+    "skills/eclipse-v6/scripts/loop.py",
+    "skills/eclipse-v6/scripts/bridge.py",
+    "skills/eclipse-light/SKILL.md",
+    "skills/eclipse-full/SKILL.md"
+  ],
+  "hook_scope": "project",
+  "hooks": [
+    ".claude/settings.local.json"
+  ]
+}

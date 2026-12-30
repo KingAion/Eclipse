@@ -1,0 +1,21 @@
+{
+  "project": ".claude",
+  "user": ".claude",
+  "user_env": "CLAUDE_CONFIG_DIR",
+  "skill_hint": "Claude Code. Resolve supporting files under ${CLAUDE_SKILL_DIR}.",
+  "full_source": "Use ${CLAUDE_SKILL_DIR}/../eclipse-v6/references/full.md.",
+  "hooks": {
+    "file": ".claude/settings.local.json",
+    "candidate": "settings.eclipse-v6.candidate.json",
+    "events": [
+      "UserPromptSubmit",
+      "PreToolUse",
+      "PostToolUse",
+      "PostToolUseFailure",
+      "PreCompact",
+      "PostCompact",
+      "Stop",
+      "SessionEnd"
+    ]
+  }
+}

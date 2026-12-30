@@ -1,0 +1,10 @@
+---
+name: {name}
+description: {description}
+disable-model-invocation: true
+---
+
+{body}
+
+Task:
+$ARGUMENTS

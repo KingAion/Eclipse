@@ -1,6 +1,6 @@
 # Установка Eclipse
 
-[English](../INSTALL.md) · [На главную](README.ru.md) · [Режимы](#режимы) · [Обновление](#обновление) · [Заметки к v6](v6.ru.md)
+[English](../en/INSTALL.md) · [На главную](README.md) · [Режимы](#режимы) · [Обновление](#обновление) · [Заметки к v6](v6.md)
 
 [Codex](#codex) · [Claude Code](#claude-code) · [Gemini CLI](#gemini-cli) · [OpenCode](#opencode) · [Hermes Agent](#hermes-agent)
 
@@ -31,17 +31,19 @@ cd Eclipse
 
 ## Codex
 
+[Файлы оболочки](../../codex/README.md) · [Тесты](../../tests/codex/)
+
 ```sh
 python3 -B scripts/install.py --host codex --project "/путь/к/проекту"
 ```
 
 Откройте `/skills` или введите `$eclipse-light` либо `$eclipse-full`. Прежние вызовы `$eclipse-v6` и `$eclipse-v6 Loop Full` сохранены. Файлы находятся в `.agents/skills/` проекта или в `$CODEX_HOME/skills/` профиля (по умолчанию `~/.codex/skills/`). [Скиллы Codex](https://developers.openai.com/codex/skills/)
 
-Для вызова через слэш **из терминала** перейдите в целевой проект и запустите [скрипт на Node.js](../scripts/eclipse.js). Укажите путь к своей копии Eclipse. Скрипт открывает Codex CLI с выбранным скиллом в запросе. Меню Codex остаётся прежним.
+Для вызова через слэш **из терминала** перейдите в целевой проект и запустите [скрипт на Node.js](../../codex/eclipse.js). Укажите путь к своей копии Eclipse. Скрипт открывает Codex CLI с выбранным скиллом в запросе. Меню Codex остаётся прежним.
 
 ```sh
-node /путь/к/Eclipse/scripts/eclipse.js /eclipse-light "Проверь срок"
-node /путь/к/Eclipse/scripts/eclipse.js /eclipse-full "Сверь правки в договоре"
+node /путь/к/Eclipse/codex/eclipse.js /eclipse-light "Проверь срок"
+node /путь/к/Eclipse/codex/eclipse.js /eclipse-full "Сверь правки в договоре"
 ```
 
 Если клиент ещё поддерживает [устаревшие пользовательские промпты](https://developers.openai.com/codex/custom-prompts/), выполните `python3 -B scripts/install.py --host codex --user --legacy-prompts`. Перезапустите клиент и проверьте наличие `/prompts:eclipse-light` и `/prompts:eclipse-full`.
@@ -49,6 +51,8 @@ node /путь/к/Eclipse/scripts/eclipse.js /eclipse-full "Сверь прав�
 Для хуков добавьте к установке в проект `--hooks`. Проверьте `.codex/hooks.json` и откройте `/hooks`, если эта команда доступна.
 
 ## Claude Code
+
+[Файлы оболочки](../../claude-code/README.md) · [Тесты](../../tests/claude-code/)
 
 ```sh
 python3 -B scripts/install.py --host claude --project "/путь/к/проекту"
@@ -58,6 +62,8 @@ python3 -B scripts/install.py --host claude --project "/путь/к/проект
 
 ## Gemini CLI
 
+[Файлы оболочки](../../gemini-cli/README.md) · [Тесты](../../tests/gemini-cli/)
+
 ```sh
 python3 -B scripts/install.py --host gemini --project "/путь/к/проекту"
 ```
@@ -66,6 +72,8 @@ python3 -B scripts/install.py --host gemini --project "/путь/к/проект
 
 ## OpenCode
 
+[Файлы оболочки](../../opencode/README.md) · [Тесты](../../tests/opencode/)
+
 ```sh
 python3 -B scripts/install.py --host opencode --project "/путь/к/проекту"
 ```
@@ -73,6 +81,8 @@ python3 -B scripts/install.py --host opencode --project "/путь/к/проек
 Введите `/eclipse-light` или `/eclipse-full`. [Команды в Markdown](https://opencode.ai/docs/commands/) находятся в `.opencode/commands/`, скилл в `.opencode/skills/`. Для профиля используются `~/.config/opencode/` или `$XDG_CONFIG_HOME/opencode/`. Дополнительный флаг проекта `--hooks` устанавливает `.opencode/plugins/eclipse-v6.js`. Завершайте Full явно. В этом адаптере нет автоматической проверки Stop.
 
 ## Hermes Agent
+
+[Файлы оболочки](../../hermes-agent/README.md) · [Тесты](../../tests/hermes-agent/)
 
 ```sh
 python3 -B scripts/install.py --host hermes --user
@@ -89,4 +99,4 @@ python3 -B scripts/install.py --host hermes --user
 - Для удаления отключите хуки или плагин Eclipse, удалите только их записи из настроек и перенесите установленные файлы Eclipse за пределы указанных каталогов. Журнал проекта `.loop-v6/` остаётся локальным. Не записывайте секреты в идентификаторы журнала и аргументы команд.
 - Для проверки контроллера без сети запустите `python3 -B examples/delivery.py` из каталога Eclipse. Ожидаемые статусы `pass → unknown → pass`.
 
-[Установщик](../scripts/install.py) · [Определения режимов](../scripts/modes.json) · [Адаптеры](../adapters/) · [Пример](../examples/delivery.py) · [Протокол Full](../skills/eclipse-v6/references/full.md) · [Тесты](../tests/)
+[Установщик](../../scripts/install.py) · [Определения режимов](../../scripts/modes.json) · [Оболочки](README.md#оболочки) · [Пример](../../examples/delivery.py) · [Протокол Full](../../skills/eclipse-v6/references/full.md) · [Тесты](../../tests/)

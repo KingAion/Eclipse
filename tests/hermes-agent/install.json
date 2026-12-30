@@ -1,0 +1,18 @@
+{
+  "host": "hermes",
+  "project": ".hermes",
+  "user": ".hermes",
+  "files": [
+    "skills/eclipse-v6/SKILL.md",
+    "skills/eclipse-v6/references/full.md",
+    "skills/eclipse-v6/scripts/loop.py",
+    "skills/eclipse-v6/scripts/bridge.py",
+    "skills/eclipse-light/SKILL.md",
+    "skills/eclipse-full/SKILL.md"
+  ],
+  "hook_scope": "user",
+  "hooks": [
+    ".hermes/plugins/eclipse-v6/plugin.yaml",
+    ".hermes/plugins/eclipse-v6/__init__.py"
+  ]
+}

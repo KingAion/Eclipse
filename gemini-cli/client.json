@@ -1,0 +1,18 @@
+{
+  "project": ".gemini",
+  "user": ".gemini",
+  "skill_hint": "Gemini CLI. Use the activated skill's base directory for supporting files.",
+  "full_source": "Activate the eclipse-v6 skill and read references/full.md from its directory.",
+  "hooks": {
+    "file": ".gemini/settings.json",
+    "candidate": "settings.eclipse-v6.candidate.json",
+    "events": [
+      "BeforeAgent",
+      "BeforeTool",
+      "AfterTool",
+      "PreCompress",
+      "AfterAgent",
+      "SessionEnd"
+    ]
+  }
+}

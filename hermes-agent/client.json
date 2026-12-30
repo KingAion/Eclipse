@@ -1,0 +1,7 @@
+{
+  "project": ".hermes",
+  "user": ".hermes",
+  "user_env": "HERMES_HOME",
+  "skill_hint": "Hermes. Read references/full.md via skill_view. Local skill directory: ${HERMES_SKILL_DIR}.",
+  "full_source": "Use skill_view(name='eclipse-v6', path='references/full.md')."
+}

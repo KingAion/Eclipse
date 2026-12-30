@@ -1,16 +1,26 @@
-"""Check the bilingual entry points and local navigation without network access."""
+"""Offline checks for Markdown links, client navigation and path case on macOS."""
 from pathlib import Path
 import re
 import unittest
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = (("README.md", "i18n/README.ru.md"), ("INSTALL.md", "i18n/INSTALL.ru.md"),
-         ("docs/v6.md", "i18n/v6.ru.md"))
+PAGES = (("README.md", "Docs/ru/README.md"), ("Docs/en/INSTALL.md", "Docs/ru/INSTALL.md"),
+         ("Docs/en/v6.md", "Docs/ru/v6.md"))
+CLIENTS = ("codex", "claude-code", "gemini-cli", "opencode", "hermes-agent")
+
+
+def pages():
+    yield ROOT / "README.md"
+    for folder in (*CLIENTS, "Docs", "tests", "benchmarks", "skills"):
+        yield from (ROOT / folder).rglob("*.md")
 
 
 def links(page):
-    for url in re.findall(r"\[[^\]]+\]\(([^)]+)\)", page.read_text(encoding="utf-8")):
+    text = page.read_text(encoding="utf-8")
+    urls = re.findall(r"\[[^\]]+\]\(([^)]+)\)", text)
+    urls.extend(re.findall(r'(?:href|src)="([^"]+)"', text))
+    for url in urls:
         parts = urlsplit(url)
         if not parts.scheme and not parts.netloc:
             dest = (page.parent / unquote(parts.path)).resolve() if parts.path else page
@@ -23,14 +33,30 @@ class Navigation(unittest.TestCase):
             for current, other in ((en, ru), (ru, en)):
                 self.assertIn((ROOT / other, ""), list(links(ROOT / current)), current)
 
+    def test_client_navigation(self):
+        for name in CLIENTS:
+            port = ROOT / name
+            for home in PAGES[0]:
+                self.assertIn((port, ""), list(links(ROOT / home)), home)
+            targets = {path for path, _ in links(port / "README.md")}
+            self.assertIn(port / "client.json", targets)
+            self.assertIn(ROOT / "tests" / name, targets)
+            self.assertIn(ROOT / "skills/eclipse-v6/SKILL.md", targets)
+            self.assertIn(ROOT / "Docs/ru/INSTALL.md", targets)
+            self.assertIn(ROOT / "Docs/en/INSTALL.md", targets)
+
     def test_local_pages_and_headings_exist(self):
-        for pair in PAGES:
-            for name in pair:
-                for dest, fragment in links(ROOT / name):
-                    with self.subTest(page=name, target=dest, anchor=fragment):
-                        self.assertTrue(dest.is_relative_to(ROOT))
-                        self.assertTrue(dest.exists())
-                        if fragment:
-                            titles = re.findall(r"^#+ (.+)$", dest.read_text(encoding="utf-8"), re.M)
-                            anchors = [re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles]
-                            self.assertIn(fragment, anchors)
+        for page in pages():
+            for dest, fragment in links(page):
+                with self.subTest(page=page, target=dest, anchor=fragment):
+                    self.assertTrue(dest.is_relative_to(ROOT))
+                    self.assertTrue(dest.exists(), dest)
+                    # exists() alone misses case errors on common macOS volumes.
+                    parent = ROOT
+                    for part in dest.relative_to(ROOT).parts:
+                        self.assertIn(part, {p.name for p in parent.iterdir()})
+                        parent = parent / part
+                    if fragment:
+                        titles = re.findall(r"^#+ (.+)$", dest.read_text(encoding="utf-8"), re.M)
+                        anchors = [re.sub(r"[^\w -]", "", t.lower()).replace(" ", "-") for t in titles]
+                        self.assertIn(fragment, anchors)

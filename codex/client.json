@@ -1,0 +1,20 @@
+{
+  "project": ".agents",
+  "user": ".codex",
+  "user_env": "CODEX_HOME",
+  "full_source": "Use ../eclipse-v6/references/full.md relative to this skill.",
+  "hooks": {
+    "file": ".codex/hooks.json",
+    "candidate": "hooks.loop-v6.candidate.json",
+    "events": [
+      "UserPromptSubmit",
+      "PreToolUse",
+      "PostToolUse",
+      "PreCompact",
+      "PostCompact",
+      "PostModelRequest",
+      "Stop",
+      "SessionEnd"
+    ]
+  }
+}

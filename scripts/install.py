@@ -9,50 +9,32 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "eclipse-v6"
-META = {"codex": ".agents", "claude": ".claude", "gemini": ".gemini",
-        "opencode": ".opencode", "hermes": ".hermes"}
-SETTINGS = {
-    "codex": (".codex", "hooks.json", "hooks.loop-v6.candidate.json"),
-    "claude": (".claude", "settings.local.json", "settings.eclipse-v6.candidate.json"),
-    "gemini": (".gemini", "settings.json", "settings.eclipse-v6.candidate.json"),
-}
-EVENTS = {
-    "codex": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PreCompact", "PostCompact",
-              "PostModelRequest", "Stop", "SessionEnd"),
-    "claude": ("UserPromptSubmit", "PreToolUse", "PostToolUse", "PostToolUseFailure",
-               "PreCompact", "PostCompact", "Stop", "SessionEnd"),
-    "gemini": ("BeforeAgent", "BeforeTool", "AfterTool", "PreCompress", "AfterAgent", "SessionEnd"),
-}
-HINTS = {
-    "claude": "Claude Code. Resolve supporting files under ${CLAUDE_SKILL_DIR}.",
-    "gemini": "Gemini CLI. Use the activated skill's base directory for supporting files.",
-    "opencode": "OpenCode. Resolve supporting files relative to the base directory returned by the skill tool.",
-    "hermes": "Hermes. Read references/full.md via skill_view. Local skill directory: ${HERMES_SKILL_DIR}.",
+PORTS = {
+    "codex": ROOT / "codex",
+    "claude": ROOT / "claude-code",
+    "gemini": ROOT / "gemini-cli",
+    "opencode": ROOT / "opencode",
+    "hermes": ROOT / "hermes-agent",
 }
 
 
-def user_base(host):
-    home = Path.home()
-    if host == "codex":
-        return Path(os.getenv("CODEX_HOME") or home / ".codex")
-    if host == "claude":
-        return Path(os.getenv("CLAUDE_CONFIG_DIR") or home / ".claude")
-    if host == "opencode":
-        return Path(os.getenv("XDG_CONFIG_HOME") or home / ".config") / "opencode"
-    if host == "hermes":
-        return Path(os.getenv("HERMES_HOME") or home / ".hermes")
-    return home / META[host]
+def user_base(client):
+    env = client.get("user_env")
+    override = os.getenv(env) if env else None
+    home = Path(override) if override else Path.home() / client["user"]
+    return home / client.get("user_subdir", "")
 
 
-def package(host):
+def package(host, client):
     source = ROOT / "skills" / NAME
-    files = {f.relative_to(source): f.read_bytes() for f in source.rglob("*")
-             if f.is_file() and "__pycache__" not in f.parts and f.suffix != ".pyc"}
+    # Keep local notes and build artifacts out of every installed client.
+    required = ("SKILL.md", "references/full.md", "scripts/loop.py")
+    files = {Path(name): (source / name).read_bytes() for name in required}
     if host == "codex":
+        files[Path("agents/openai.yaml")] = (PORTS[host] / "agents/openai.yaml").read_bytes()
         return files
-    files.pop(Path("agents/openai.yaml"), None)
-    files[Path("scripts/bridge.py")] = (ROOT / "adapters/bridge.py").read_bytes()
-    files[Path("SKILL.md")] += ("\n" + HINTS[host] + "\n").encode()
+    files[Path("scripts/bridge.py")] = (ROOT / "scripts/bridge.py").read_bytes()
+    files[Path("SKILL.md")] += ("\n" + client["skill_hint"] + "\n").encode()
     full = Path("references/full.md")
     protocol = files[full].decode()
     lookup = "Use CODEX_THREAD_ID or `--session <unique-id>` before commands."
@@ -75,9 +57,9 @@ def package(host):
     return files
 
 
-def config(host, command):
+def config(host, events, command):
     definitions = {}
-    for event in EVENTS[host]:
+    for event in events:
         hook = {"type": "command", "command": shlex.join(command),
                 "timeout": 3000 if host == "gemini" else 3}
         group = {"hooks": [hook]}
@@ -92,6 +74,8 @@ def config(host, command):
 
 
 def check_path(path, boundary):
+    if ".." in path.parts:
+        raise ValueError("path outside installation directory")
     for item in (path, *path.parents):
         if item == boundary:
             return
@@ -130,40 +114,32 @@ def install_file(path, data, boundary):
         file.write(data)
 
 
-def mode_files(host, base, legacy_prompts=False):
-    """Render client-native, per-request shortcuts from a single pair of prompts."""
+def mode_files(host, client, base, legacy_prompts=False):
+    """Render native commands using shared mode text and the selected client template."""
     modes = json.loads((ROOT / "scripts/modes.json").read_text(encoding="utf-8"))
-    full_source = {
-        "codex": "Use ../eclipse-v6/references/full.md relative to this skill.",
-        "claude": "Use ${CLAUDE_SKILL_DIR}/../eclipse-v6/references/full.md.",
-        "hermes": "Use skill_view(name='eclipse-v6', path='references/full.md').",
-        "gemini": "Activate the eclipse-v6 skill and read references/full.md from its directory.",
-        "opencode": "Load eclipse-v6 with the skill tool, then read references/full.md from its directory.",
-    }
+    filename = {"gemini": "command.toml.in", "opencode": "command.md.in"}.get(host, "SKILL.md.in")
+    template = (PORTS[host] / filename).read_text(encoding="utf-8")
     for mode in ("light", "full"):
         name = "eclipse-" + mode
-        desc = modes[mode]["description"]
+        description = json.dumps(modes[mode]["description"])
         body = modes[mode]["prompt"]
         if mode == "full":
-            body += " " + full_source[host] + " Resolve controller paths from eclipse-v6."
-        header = f"---\nname: {name}\ndescription: {json.dumps(desc)}\n"
+            body += " " + client["full_source"] + " Resolve controller paths from eclipse-v6."
         if host == "gemini":
-            prompt = body + "\n\nTask:\n{{args}}"
-            command = f"description = {json.dumps(desc)}\nprompt = {json.dumps(prompt)}\n"
-            yield base / "commands" / (name + ".toml"), command.encode()
+            prompt = json.dumps(body + "\n\nTask:\n{{args}}")
+            content = template.format(description=description, prompt=prompt)
+            yield base / "commands" / (name + ".toml"), content.encode()
         elif host == "opencode":
-            command = f"---\ndescription: {json.dumps(desc)}\n---\n\n{body}\n\nTask:\n$ARGUMENTS\n"
-            yield base / "commands" / (name + ".md"), command.encode()
+            content = template.format(description=description, body=body)
+            yield base / "commands" / (name + ".md"), content.encode()
         else:
             target = base / "skills" / name
-            if host == "claude":
-                header += "disable-model-invocation: true\n"
-                body += "\n\nTask:\n$ARGUMENTS"
-            yield target / "SKILL.md", (header + "---\n\n" + body + "\n").encode()
+            content = template.format(name=name, description=description, body=body)
+            yield target / "SKILL.md", content.encode()
             if host == "codex":
                 yield target / "agents/openai.yaml", b"policy:\n  allow_implicit_invocation: false\n"
                 if legacy_prompts:
-                    prompt = f"---\ndescription: {json.dumps(desc)}\n---\n\n{modes[mode]['prompt']}\n"
+                    prompt = f"---\ndescription: {description}\n---\n\n{modes[mode]['prompt']}\n"
                     if mode == "full":
                         prompt += "Use the installed eclipse-v6 skill and its references/full.md.\n"
                     prompt += "\nTask:\n$ARGUMENTS\n"
@@ -181,7 +157,13 @@ def install(args):
     project = args.project.resolve(strict=True) if args.project else None
     if project and not project.is_dir():
         raise ValueError("not a project directory")
-    base = project / META[host] if project else user_base(host).expanduser().absolute()
+    port = PORTS[host]
+    client = json.loads((port / "client.json").read_text(encoding="utf-8"))
+    for key in ("project", "user", "user_subdir"):
+        if key in client and (not client[key] or Path(client[key]).name != client[key]
+                              or client[key] in (".", "..")):
+            raise ValueError(f"invalid {key} directory in {port.name}/client.json")
+    base = project / client["project"] if project else user_base(client).expanduser().absolute()
     boundary = project or base.parent
     dest = base / "skills" / NAME
     if host == "gemini":
@@ -189,12 +171,12 @@ def install(args):
         if shared.is_file():
             print("Gemini can prefer the existing .agents skill. Check /skills list before use.",
                   file=sys.stderr)
-    shortcuts = list(mode_files(host, base, args.legacy_prompts))
+    shortcuts = list(mode_files(host, client, base, args.legacy_prompts))
     for path, data in shortcuts:
         check_path(path, boundary)
         if path.exists() and (not path.is_file() or path.read_bytes() != data):
             raise ValueError(f"existing shortcut differs, refusing overwrite: {path}")
-    install_tree(dest, package(host), boundary)
+    install_tree(dest, package(host, client), boundary)
     for path, data in shortcuts:
         install_file(path, data, boundary)
     print("Eclipse:", dest)
@@ -202,7 +184,7 @@ def install(args):
     if not args.hooks:
         return
     if host == "hermes":
-        source = ROOT / "adapters/hermes"
+        source = port / "plugins" / NAME
         files = {Path(f): (source / f).read_bytes() for f in ("plugin.yaml", "__init__.py")}
         install_tree(base / "plugins" / NAME, files, boundary)
         print("Review the plugin, then run hermes plugins enable eclipse-v6.")
@@ -215,18 +197,18 @@ def install(args):
     else:
         command += [str(scripts / "bridge.py"), host, str(project)]
     if host == "opencode":
-        script = (ROOT / "adapters/opencode.js").read_text(encoding="utf-8")
+        script = (port / "plugins/eclipse-v6.js").read_text(encoding="utf-8")
         script = script.replace("/* ECLIPSE_ARGV */ null", json.dumps(command))
         path = base / "plugins" / (NAME + ".js")
         install_file(path, script.encode(), project)
         print("Local plugin:", path)
         return
-    folder, filename, candidate = SETTINGS[host]
-    path = project / folder / filename
-    data = config(host, command)
+    hooks = client["hooks"]
+    path = project / hooks["file"]
+    data = config(host, hooks["events"], command)
     check_path(path.parent, project)
     if path.is_symlink() or (path.exists() and (not path.is_file() or path.read_bytes() != data)):
-        path = path.with_name(candidate)
+        path = path.with_name(hooks["candidate"])
         print("Existing settings preserved. Review and merge candidate manually.")
     install_file(path, data, project)
     print("Hook definitions:", path, "Review before use.")
@@ -234,7 +216,7 @@ def install(args):
 
 if __name__ == "__main__":
     cli = argparse.ArgumentParser(description=__doc__)
-    cli.add_argument("--host", choices=list(META), default="codex", help="target client (default: codex)")
+    cli.add_argument("--host", choices=list(PORTS), default="codex", help="target client (default: codex)")
     scope = cli.add_mutually_exclusive_group(required=True)
     scope.add_argument("--project", type=Path)
     scope.add_argument("--user", action="store_true")

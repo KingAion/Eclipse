@@ -1,0 +1,19 @@
+{
+  "host": "codex",
+  "project": ".agents",
+  "user": ".codex",
+  "files": [
+    "skills/eclipse-v6/SKILL.md",
+    "skills/eclipse-v6/references/full.md",
+    "skills/eclipse-v6/scripts/loop.py",
+    "skills/eclipse-v6/agents/openai.yaml",
+    "skills/eclipse-light/agents/openai.yaml",
+    "skills/eclipse-full/agents/openai.yaml",
+    "skills/eclipse-light/SKILL.md",
+    "skills/eclipse-full/SKILL.md"
+  ],
+  "hook_scope": "project",
+  "hooks": [
+    ".codex/hooks.json"
+  ]
+}

@@ -1,0 +1,17 @@
+{
+  "host": "gemini",
+  "project": ".gemini",
+  "user": ".gemini",
+  "files": [
+    "skills/eclipse-v6/SKILL.md",
+    "skills/eclipse-v6/references/full.md",
+    "skills/eclipse-v6/scripts/loop.py",
+    "skills/eclipse-v6/scripts/bridge.py",
+    "commands/eclipse-light.toml",
+    "commands/eclipse-full.toml"
+  ],
+  "hook_scope": "project",
+  "hooks": [
+    ".gemini/settings.json"
+  ]
+}

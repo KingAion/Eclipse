@@ -1,50 +1,74 @@
-# Eclipse
+<p align="center">
+  <img src="Docs/assets/eclipse.svg" width="100%" alt="Eclipse">
+</p>
 
-**A Codex skill for decisions that depend on changing evidence.**
+<h1 align="center">Eclipse</h1>
+<p align="center"><strong>When the facts change, find out which decisions still hold.</strong></p>
+<p align="center">
+  <a href="codex/">Codex</a> · <a href="claude-code/">Claude Code</a> · <a href="gemini-cli/">Gemini CLI</a> · <a href="opencode/">OpenCode</a> · <a href="hermes-agent/">Hermes Agent</a>
+</p>
+<p align="center">
+  <a href="Docs/ru/README.md">Русский</a> · <a href="#install">Install</a> · <a href="#commands">Commands</a> · <a href="Docs/">Docs</a> · <a href="#faq">FAQ</a>
+</p>
 
-[Русская версия](i18n/README.ru.md) · [Install](INSTALL.md) · [Light and Full](INSTALL.md#modes) · [Quick start](#quick-start) · [Demo](#run-the-example) · [How it works](#how-it-works)
+Eclipse is a skill for decisions that depend on changing evidence. It helps an agent distinguish a failed option from a missing confirmation. In Full mode a local Python controller checks the dependencies the agent records.
 
-[Codex](INSTALL.md#codex) · [Claude Code](INSTALL.md#claude-code) · [Gemini CLI](INSTALL.md#gemini-cli) · [OpenCode](INSTALL.md#opencode) · [Hermes Agent](INSTALL.md#hermes-agent)
+## Before and after
 
-A carrier withdraws a delivery slot. The backup carrier has yet to confirm. Can you promise delivery? Eclipse keeps the backup open, flags the missing confirmation and preserves unrelated checks.
+**Can we promise Friday delivery?** Either carrier can fulfil the order. The priority carrier cancels. The backup has yet to reply.
 
-| Event | Delivery status | What needs attention |
+| What changed | Delivery | What to tell the customer |
 | --- | --- | --- |
-| The priority slot is available | `pass` | Nothing |
-| The carrier withdraws the slot | `unknown` | Confirm the backup |
-| The backup accepts | `pass` | Nothing |
+| The priority slot was confirmed | `pass` | “We can deliver on Friday.” |
+| The carrier withdrew the slot | `unknown` | “We're checking whether the backup can deliver on Friday.” |
+| The backup confirmed Friday | `pass` | “Friday is confirmed with the backup carrier.” |
 
-## Quick start
+[Run this example offline](#try-it-offline) · [See the source](examples/delivery.py)
 
-Clone Eclipse and install the skill into your project. The local controller uses Python 3.9+ on macOS or Linux and the standard library.
+## How it works
+
+**Light** checks the facts and exceptions in the conversation. **Full** can record evidence from files, track alternatives and flag dependent checks when a source changes. The agent chooses what to record. An omitted dependency can still lead to a wrong answer.
+
+[Read the skill](skills/eclipse-v6/SKILL.md) · [Full protocol](skills/eclipse-v6/references/full.md) · [Controller](skills/eclipse-v6/scripts/loop.py) · [v6 notes](Docs/en/v6.md)
+
+## Install
+
+Use Python 3.9+ on macOS or Linux. Clone the repository once.
 
 ```sh
 git clone https://github.com/KingAion/Eclipse.git
 cd Eclipse
-python3 -B scripts/install.py --project "/path/to/project"
 ```
 
-Open the target project in Codex and invoke the installed skill by its release identifier.
+Choose **one** row. Run its command from the checkout, then restart your client. Each client name opens its own folder.
+
+| Client | Install for your account | Project setup and hooks |
+| --- | --- | --- |
+| [Codex](codex/) | `python3 -B scripts/install.py --host codex --user` | [Codex guide](Docs/en/INSTALL.md#codex) |
+| [Claude Code](claude-code/) | `python3 -B scripts/install.py --host claude --user` | [Claude Code guide](Docs/en/INSTALL.md#claude-code) |
+| [Gemini CLI](gemini-cli/) | `python3 -B scripts/install.py --host gemini --user` | [Gemini CLI guide](Docs/en/INSTALL.md#gemini-cli) |
+| [OpenCode](opencode/) | `python3 -B scripts/install.py --host opencode --user` | [OpenCode guide](Docs/en/INSTALL.md#opencode) |
+| [Hermes Agent](hermes-agent/) | `python3 -B scripts/install.py --host hermes --user` | [Hermes guide](Docs/en/INSTALL.md#hermes-agent) |
+
+## Commands
+
+Put the command first, followed by your task.
+
+| Client | Quick check | Check linked evidence |
+| --- | --- | --- |
+| Codex | `$eclipse-light` | `$eclipse-full` |
+| Claude Code, Gemini CLI, OpenCode, Hermes Agent | `/eclipse-light` | `/eclipse-full` |
 
 ```text
-$eclipse-v6 A delivery was approved because either carrier could take it.
-The priority slot was just cancelled. The backup has not replied.
-What can we still conclude, and what should we verify?
+$eclipse-light Our priority carrier cancelled. The backup hasn't replied. What can we promise?
+/eclipse-full Compare the revised carrier file with the contract. Which commitments need a new check?
 ```
 
-For a project with several sources, use the Full protocol.
+Codex also accepts `$eclipse-v6` and `$eclipse-v6 Loop Full`. [Terminal shortcuts](Docs/en/INSTALL.md#codex)
 
-```text
-$eclipse-v6 Loop Full
-Read the requirements and the revised carrier file. Identify affected commitments.
-Keep unaffected checks, report missing evidence and do not submit any orders.
-```
+## Try it offline
 
-Use `python3 -B scripts/install.py --user` to install for the current user. For optional project hooks add `--hooks` to the project install command. Review the generated commands in the target project before enabling them. An existing `.codex/hooks.json` is preserved. The installer writes proposed additions to `.codex/hooks.loop-v6.candidate.json` for manual merging.
-
-## Run the example
-
-The example uses a temporary folder. It works before installation, without a model, API keys or network access.
+From the checkout, run the delivery example before installing anything. It uses a temporary folder, needs no API key and makes no network requests.
 
 ```sh
 python3 -B examples/delivery.py
@@ -56,45 +80,29 @@ Priority withdrawn       unknown  [['backup', 'unknown']]
 Backup confirmed         pass     []
 ```
 
-Inspect [the example](examples/delivery.py) to see how a JSON value becomes a fact, how two alternatives support one goal, and how the controller reacts to a change.
+## FAQ
 
-## How it works
+<details>
+<summary>Which folder do I need?</summary>
 
-The skill gives Codex instructions for short checks. In Full mode the agent can record explicit evidence and relationships in a local journal. The Python controller evaluates the relationships the agent supplies.
+Choose the folder named after your client for its setup, configuration and command template. Keep the full checkout for installation. All five clients share [one skill](skills/eclipse-v6/SKILL.md) and [one installer](scripts/install.py).
 
-```mermaid
-flowchart LR
-    A["carrier.json · /priority"] --> B["Priority slot"]
-    C["Backup confirmation"] --> D{"Either carrier"}
-    B --> D
-    D --> E["Delivery possible"]
-    F["Separate invoice check"] --> G["Invoice verified"]
-```
+</details>
 
-| Operation | Purpose |
-| --- | --- |
-| `begin`, `fact` | Register goals and evidence with a status of `pass`, `fail` or `unknown`. |
-| `link all`, `link any` | Express required checks and alternatives. |
-| `coverage`, `show` | Inspect the evidence for each goal and the checks holding it up. |
-| `guard` | With a trusted pre-tool hook, gate an exact registered command. |
-| `resume`, `close` | Recover local state and record a supported outcome. |
+<details>
+<summary>Do I need hooks or permission to write files?</summary>
 
-See the [skill instructions](skills/eclipse-v6/SKILL.md) and [controller protocol](skills/eclipse-v6/references/full.md) for the exact command syntax.
+Light works inline. Full can report gaps inline when local writes are unavailable. Hooks are optional. A guard covers an exact registered command in the same session. Review the event handlers before enabling them.
 
-## Limits and data handling
+</details>
 
-- The agent or caller chooses which facts to record. The controller cannot discover an omitted dependency or establish that a source is truthful.
-- Automatic JSON comparisons require an explicit pointer and an expected value. Independent checks support local files up to 1 MiB. Missing fields remain unresolved. Recheck unknown and dependent facts explicitly.
-- Keep `.loop-v6/` local. Use non-sensitive identifiers, file paths and expected values. Command arguments may appear in shell history.
-- Hook behavior depends on which events the client delivers. A command guard covers only the registered command in that session. It provides no general sandbox. The controller itself does not execute guarded commands.
-- The skill works through instructions and local tools. It has no access to model weights or internal attention.
+<details>
+<summary>Where is the journal?</summary>
 
-## Development
+The controller stores local state in `.loop-v6/` in the target project. Keep credentials and sensitive data out of journal IDs and command arguments. [Updates and removal](Docs/en/INSTALL.md#updates)
 
-[Skill](skills/eclipse-v6/SKILL.md) · [v6 notes](docs/v6.md) · [Controller](skills/eclipse-v6/scripts/loop.py) · [Adapters](adapters/) · [Modes](scripts/modes.json) · [Installer](scripts/install.py) · [Tests](tests/)
+</details>
 
-```sh
-python3 -B -m unittest discover -s tests -v
-```
+---
 
-The tests use disposable directories and exercise the shipped controller and installer. The installed skill directory and the name in `SKILL.md` must both match `eclipse-v6`.
+[Documentation](Docs/) · [Offline tests](tests/) · [Skill benchmarks](benchmarks/) · [Mode definitions](scripts/modes.json)
