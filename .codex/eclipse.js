@@ -7,7 +7,7 @@ const [command, ...args] = process.argv.slice(2)
 const commands = Object.keys(modes).map(name => "/eclipse-" + name)
 
 if (!commands.includes(command) || !args.join(" ").trim()) {
-  console.error("Usage: node codex/eclipse.js " + commands.join("|") + ' "task"')
+  console.error("Usage: node .codex/eclipse.js " + commands.join("|") + ' "task"')
   process.exitCode = 2
 } else {
   const prompt = "$" + command.slice(1) + " " + args.join(" ")

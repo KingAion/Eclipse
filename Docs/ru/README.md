@@ -5,10 +5,10 @@
 <h1 align="center">Eclipse</h1>
 <p align="center"><strong>Условия изменились. Какие решения остаются в силе?</strong></p>
 <p align="center">
-  <a href="../../codex/">Codex</a> · <a href="../../claude-code/">Claude Code</a> · <a href="../../gemini-cli/">Gemini CLI</a> · <a href="../../opencode/">OpenCode</a> · <a href="../../hermes-agent/">Hermes Agent</a>
+  <a href="../../.codex/">Codex</a> · <a href="../../.claude-code/">Claude Code</a> · <a href="../../.gemini-cli/">Gemini CLI</a> · <a href="../../.opencode/">OpenCode</a> · <a href="../../.hermes-agent/">Hermes Agent</a>
 </p>
 <p align="center">
-  <a href="../../README.md">English</a> · <a href="#оболочки">Установка</a> · <a href="#команды">Команды</a> · <a href="../README.md">Документация</a> · <a href="#вопросы">Вопросы</a>
+  <a href="../../README.md">English</a> · <a href="#оболочки">Установка</a> · <a href="#команды">Команды</a> · <a href="../README.md">Документация</a> · <a href="CHANGELOG.md">История изменений</a> · <a href="#вопросы">Вопросы</a>
 </p>
 
 Eclipse — скилл для проверки решений, когда меняются исходные данные. Он помогает ИИ-агенту отличить отказ от отсутствия ответа. В режиме Full локальный контроллер на Python проверяет связи, которые записал агент.
@@ -44,11 +44,11 @@ cd Eclipse
 
 | Оболочка | Установка в профиль | Установка в проект и хуки |
 | --- | --- | --- |
-| [Codex](../../codex/) | `python3 -B scripts/install.py --host codex --user` | [Инструкция для Codex](INSTALL.md#codex) |
-| [Claude Code](../../claude-code/) | `python3 -B scripts/install.py --host claude --user` | [Инструкция для Claude Code](INSTALL.md#claude-code) |
-| [Gemini CLI](../../gemini-cli/) | `python3 -B scripts/install.py --host gemini --user` | [Инструкция для Gemini CLI](INSTALL.md#gemini-cli) |
-| [OpenCode](../../opencode/) | `python3 -B scripts/install.py --host opencode --user` | [Инструкция для OpenCode](INSTALL.md#opencode) |
-| [Hermes Agent](../../hermes-agent/) | `python3 -B scripts/install.py --host hermes --user` | [Инструкция для Hermes](INSTALL.md#hermes-agent) |
+| [Codex](../../.codex/) | `python3 -B scripts/install.py --host codex --user` | [Инструкция для Codex](INSTALL.md#codex) |
+| [Claude Code](../../.claude-code/) | `python3 -B scripts/install.py --host claude --user` | [Инструкция для Claude Code](INSTALL.md#claude-code) |
+| [Gemini CLI](../../.gemini-cli/) | `python3 -B scripts/install.py --host gemini --user` | [Инструкция для Gemini CLI](INSTALL.md#gemini-cli) |
+| [OpenCode](../../.opencode/) | `python3 -B scripts/install.py --host opencode --user` | [Инструкция для OpenCode](INSTALL.md#opencode) |
+| [Hermes Agent](../../.hermes-agent/) | `python3 -B scripts/install.py --host hermes --user` | [Инструкция для Hermes](INSTALL.md#hermes-agent) |
 
 ## Команды
 

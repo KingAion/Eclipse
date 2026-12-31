@@ -11,6 +11,8 @@ git clone https://github.com/KingAion/Eclipse.git
 cd Eclipse
 ```
 
+Keep the five [client folders](../README.md#find-your-client) when copying the checkout. Their names start with a dot. In macOS Finder, press `⌘⇧.` to show hidden files.
+
 Run the command for your client **from the Eclipse folder**. Replace `/path/to/project` with an existing project. To install for your account, replace `--project "/path/to/project"` with `--user`. Reopen the target project after installation.
 
 ## Modes
@@ -31,7 +33,7 @@ Without write access, Full can report the checks it could perform inline. Option
 
 ## Codex
 
-[Client files](../../codex/README.md) · [Tests](../../tests/codex/)
+[Client files](../../.codex/README.md) · [Tests](../../tests/codex/)
 
 ```sh
 python3 -B scripts/install.py --host codex --project "/path/to/project"
@@ -39,11 +41,11 @@ python3 -B scripts/install.py --host codex --project "/path/to/project"
 
 Run `/skills` or type `$eclipse-light` or `$eclipse-full`. The original `$eclipse-v6` and `$eclipse-v6 Loop Full` remain available. Look under `.agents/skills/` in the project or `$CODEX_HOME/skills/` for a user install (default `~/.codex/skills/`). [Codex skills](https://developers.openai.com/codex/skills/)
 
-For a slash-style **terminal** command, run the optional [Node.js launcher](../../codex/eclipse.js) from the installed project. Replace the path with your checkout. It opens Codex CLI with the corresponding skill selected in the prompt. It does not add a menu item.
+For a slash-style **terminal** command, run the optional [Node.js launcher](../../.codex/eclipse.js) from the installed project. Replace the path with your checkout. It opens Codex CLI with the corresponding skill selected in the prompt. It does not add a menu item.
 
 ```sh
-node /path/to/Eclipse/codex/eclipse.js /eclipse-light "Check the deadline"
-node /path/to/Eclipse/codex/eclipse.js /eclipse-full "Verify the revised contract"
+node /path/to/Eclipse/.codex/eclipse.js /eclipse-light "Check the deadline"
+node /path/to/Eclipse/.codex/eclipse.js /eclipse-full "Verify the revised contract"
 ```
 
 Clients that still support [deprecated custom prompts](https://developers.openai.com/codex/custom-prompts/) can use `python3 -B scripts/install.py --host codex --user --legacy-prompts`. Restart the client and look for `/prompts:eclipse-light` and `/prompts:eclipse-full`.
@@ -52,7 +54,7 @@ Optional project hooks use `--hooks` and `.codex/hooks.json`. Review them in `/h
 
 ## Claude Code
 
-[Client files](../../claude-code/README.md) · [Tests](../../tests/claude-code/)
+[Client files](../../.claude-code/README.md) · [Tests](../../tests/claude-code/)
 
 ```sh
 python3 -B scripts/install.py --host claude --project "/path/to/project"
@@ -60,11 +62,11 @@ python3 -B scripts/install.py --host claude --project "/path/to/project"
 
 Type `/eclipse-light` or `/eclipse-full`. Both commands are explicit [Claude Code skills](https://code.claude.com/docs/en/skills) in `.claude/skills/`. A user install uses `~/.claude/skills/` or `$CLAUDE_CONFIG_DIR/skills/`. Optional project hooks use `--hooks` and `.claude/settings.local.json`.
 
-For command guards, run the project installer with `--hooks`. It merges missing handlers into the local settings and preserves existing permissions and other hooks. It stops on invalid JSON, conflicting Eclipse entries or locally disabled hooks. Check `/hooks` in Claude Code. A previous candidate file needs no manual merge. See [updating, VS Code and resuming a guarded task](../../claude-code/README.md#optional-hooks).
+For command guards, run the project installer with `--hooks`. It merges missing handlers into the local settings and preserves existing permissions and other hooks. It stops on invalid JSON, conflicting Eclipse entries or locally disabled hooks. Check `/hooks` in Claude Code. A previous candidate file needs no manual merge. See [updating, VS Code and resuming a guarded task](../../.claude-code/README.md#optional-hooks).
 
 ## Gemini CLI
 
-[Client files](../../gemini-cli/README.md) · [Tests](../../tests/gemini-cli/)
+[Client files](../../.gemini-cli/README.md) · [Tests](../../tests/gemini-cli/)
 
 ```sh
 python3 -B scripts/install.py --host gemini --project "/path/to/project"
@@ -74,7 +76,7 @@ Use `/commands list`, then `/eclipse-light` or `/eclipse-full`. The [TOML comman
 
 ## OpenCode
 
-[Client files](../../opencode/README.md) · [Tests](../../tests/opencode/)
+[Client files](../../.opencode/README.md) · [Tests](../../tests/opencode/)
 
 ```sh
 python3 -B scripts/install.py --host opencode --project "/path/to/project"
@@ -84,7 +86,7 @@ Use `/eclipse-light` or `/eclipse-full`. The [Markdown commands](https://opencod
 
 ## Hermes Agent
 
-[Client files](../../hermes-agent/README.md) · [Tests](../../tests/hermes-agent/)
+[Client files](../../.hermes-agent/README.md) · [Tests](../../tests/hermes-agent/)
 
 ```sh
 python3 -B scripts/install.py --host hermes --user

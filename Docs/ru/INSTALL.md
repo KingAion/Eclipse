@@ -11,6 +11,8 @@ git clone https://github.com/KingAion/Eclipse.git
 cd Eclipse
 ```
 
+При копировании репозитория сохраните все пять [папок портов](../README.md#find-your-client). Их имена начинаются с точки. В Finder на macOS нажмите `⌘⇧.`, чтобы показать скрытые файлы.
+
 Выполните команду для своей оболочки **из каталога Eclipse**. Замените `/путь/к/проекту` на путь к существующему проекту. Для установки в профиль замените `--project "/путь/к/проекту"` на `--user`. После установки заново откройте целевой проект.
 
 ## Режимы
@@ -31,7 +33,7 @@ cd Eclipse
 
 ## Codex
 
-[Файлы оболочки](../../codex/README.md) · [Тесты](../../tests/codex/)
+[Файлы оболочки](../../.codex/README.md) · [Тесты](../../tests/codex/)
 
 ```sh
 python3 -B scripts/install.py --host codex --project "/путь/к/проекту"
@@ -39,11 +41,11 @@ python3 -B scripts/install.py --host codex --project "/путь/к/проект�
 
 Откройте `/skills` или введите `$eclipse-light` либо `$eclipse-full`. Прежние вызовы `$eclipse-v6` и `$eclipse-v6 Loop Full` сохранены. Файлы находятся в `.agents/skills/` проекта или в `$CODEX_HOME/skills/` профиля (по умолчанию `~/.codex/skills/`). [Скиллы Codex](https://developers.openai.com/codex/skills/)
 
-Для вызова через слэш **из терминала** перейдите в целевой проект и запустите [скрипт на Node.js](../../codex/eclipse.js). Укажите путь к своей копии Eclipse. Скрипт открывает Codex CLI с выбранным скиллом в запросе. Меню Codex остаётся прежним.
+Для вызова через слэш **из терминала** перейдите в целевой проект и запустите [скрипт на Node.js](../../.codex/eclipse.js). Укажите путь к своей копии Eclipse. Скрипт открывает Codex CLI с выбранным скиллом в запросе. Меню Codex остаётся прежним.
 
 ```sh
-node /путь/к/Eclipse/codex/eclipse.js /eclipse-light "Проверь срок"
-node /путь/к/Eclipse/codex/eclipse.js /eclipse-full "Сверь правки в договоре"
+node /путь/к/Eclipse/.codex/eclipse.js /eclipse-light "Проверь срок"
+node /путь/к/Eclipse/.codex/eclipse.js /eclipse-full "Сверь правки в договоре"
 ```
 
 Если клиент ещё поддерживает [устаревшие пользовательские промпты](https://developers.openai.com/codex/custom-prompts/), выполните `python3 -B scripts/install.py --host codex --user --legacy-prompts`. Перезапустите клиент и проверьте наличие `/prompts:eclipse-light` и `/prompts:eclipse-full`.
@@ -52,7 +54,7 @@ node /путь/к/Eclipse/codex/eclipse.js /eclipse-full "Сверь правк�
 
 ## Claude Code
 
-[Файлы оболочки](../../claude-code/README.md) · [Тесты](../../tests/claude-code/)
+[Файлы оболочки](../../.claude-code/README.md) · [Тесты](../../tests/claude-code/)
 
 ```sh
 python3 -B scripts/install.py --host claude --project "/путь/к/проекту"
@@ -74,7 +76,7 @@ python3 -B scripts/install.py --host claude --project "/путь/к/проект
 
 ## Gemini CLI
 
-[Файлы оболочки](../../gemini-cli/README.md) · [Тесты](../../tests/gemini-cli/)
+[Файлы оболочки](../../.gemini-cli/README.md) · [Тесты](../../tests/gemini-cli/)
 
 ```sh
 python3 -B scripts/install.py --host gemini --project "/путь/к/проекту"
@@ -84,7 +86,7 @@ python3 -B scripts/install.py --host gemini --project "/путь/к/проект
 
 ## OpenCode
 
-[Файлы оболочки](../../opencode/README.md) · [Тесты](../../tests/opencode/)
+[Файлы оболочки](../../.opencode/README.md) · [Тесты](../../tests/opencode/)
 
 ```sh
 python3 -B scripts/install.py --host opencode --project "/путь/к/проекту"
@@ -94,7 +96,7 @@ python3 -B scripts/install.py --host opencode --project "/путь/к/проек
 
 ## Hermes Agent
 
-[Файлы оболочки](../../hermes-agent/README.md) · [Тесты](../../tests/hermes-agent/)
+[Файлы оболочки](../../.hermes-agent/README.md) · [Тесты](../../tests/hermes-agent/)
 
 ```sh
 python3 -B scripts/install.py --host hermes --user

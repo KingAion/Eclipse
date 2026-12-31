@@ -5,10 +5,10 @@
 <h1 align="center">Eclipse</h1>
 <p align="center"><strong>When the facts change, find out which decisions still hold.</strong></p>
 <p align="center">
-  <a href="codex/">Codex</a> · <a href="claude-code/">Claude Code</a> · <a href="gemini-cli/">Gemini CLI</a> · <a href="opencode/">OpenCode</a> · <a href="hermes-agent/">Hermes Agent</a>
+  <a href=".codex/">Codex</a> · <a href=".claude-code/">Claude Code</a> · <a href=".gemini-cli/">Gemini CLI</a> · <a href=".opencode/">OpenCode</a> · <a href=".hermes-agent/">Hermes Agent</a>
 </p>
 <p align="center">
-  <a href="Docs/ru/README.md">Русский</a> · <a href="#install">Install</a> · <a href="#commands">Commands</a> · <a href="Docs/">Docs</a> · <a href="#faq">FAQ</a>
+  <a href="Docs/ru/README.md">Русский</a> · <a href="#install">Install</a> · <a href="#commands">Commands</a> · <a href="Docs/">Docs</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="#faq">FAQ</a>
 </p>
 
 Eclipse is a skill for decisions that depend on changing evidence. It helps an agent distinguish a failed option from a missing confirmation. In Full mode a local Python controller checks the dependencies the agent records.
@@ -44,11 +44,11 @@ Choose **one** row. Run its command from the checkout, then restart your client.
 
 | Client | Install for your account | Project setup and hooks |
 | --- | --- | --- |
-| [Codex](codex/) | `python3 -B scripts/install.py --host codex --user` | [Codex guide](Docs/en/INSTALL.md#codex) |
-| [Claude Code](claude-code/) | `python3 -B scripts/install.py --host claude --user` | [Claude Code guide](Docs/en/INSTALL.md#claude-code) |
-| [Gemini CLI](gemini-cli/) | `python3 -B scripts/install.py --host gemini --user` | [Gemini CLI guide](Docs/en/INSTALL.md#gemini-cli) |
-| [OpenCode](opencode/) | `python3 -B scripts/install.py --host opencode --user` | [OpenCode guide](Docs/en/INSTALL.md#opencode) |
-| [Hermes Agent](hermes-agent/) | `python3 -B scripts/install.py --host hermes --user` | [Hermes guide](Docs/en/INSTALL.md#hermes-agent) |
+| [Codex](.codex/) | `python3 -B scripts/install.py --host codex --user` | [Codex guide](Docs/en/INSTALL.md#codex) |
+| [Claude Code](.claude-code/) | `python3 -B scripts/install.py --host claude --user` | [Claude Code guide](Docs/en/INSTALL.md#claude-code) |
+| [Gemini CLI](.gemini-cli/) | `python3 -B scripts/install.py --host gemini --user` | [Gemini CLI guide](Docs/en/INSTALL.md#gemini-cli) |
+| [OpenCode](.opencode/) | `python3 -B scripts/install.py --host opencode --user` | [OpenCode guide](Docs/en/INSTALL.md#opencode) |
+| [Hermes Agent](.hermes-agent/) | `python3 -B scripts/install.py --host hermes --user` | [Hermes guide](Docs/en/INSTALL.md#hermes-agent) |
 
 ## Commands
 

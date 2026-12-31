@@ -19,7 +19,7 @@ $eclipse-light The main carrier cancelled. The backup has yet to reply. Can we p
 $eclipse-full Check the updated delivery schedule against the contract. List commitments we can still meet.
 ```
 
-The original `$eclipse-v6` entry is still available. To launch a task from your project terminal, run `node /path/to/Eclipse/codex/eclipse.js /eclipse-light "Check the deadline"`.
+The original `$eclipse-v6` entry is still available. To launch a task from your project terminal, run `node /path/to/Eclipse/.codex/eclipse.js /eclipse-light "Check the deadline"`.
 
 ## Optional hooks
 

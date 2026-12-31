@@ -6,6 +6,24 @@
 .gemini/
 .opencode/
 .hermes/
+
+# Allow only shipped port sources inside the two native project directories.
+!/.codex/
+/.codex/*
+!/.codex/README.md
+!/.codex/SKILL.md.in
+!/.codex/client.json
+!/.codex/eclipse.js
+!/.codex/agents/
+/.codex/agents/*
+!/.codex/agents/openai.yaml
+!/.opencode/
+/.opencode/*
+!/.opencode/README.md
+!/.opencode/client.json
+!/.opencode/command.md.in
+!/.opencode/eclipse-v6.js.in
+
 .env
 .env.*
 *.pem

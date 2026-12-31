@@ -363,14 +363,15 @@ class Ports(unittest.TestCase):
         stub.write_text("#!/bin/sh\nprintf '%s\\n' \"$#\" \"$1\" \"$2\"\n")
         stub.chmod(0o700)
         self.env["PATH"] = str(self.home) + os.pathsep + self.env["PATH"]
-        cli = ["node", ROOT / "scripts/eclipse.js"]
         task = 'Confirm "Friday" $(touch unexpected) --help'
-        for mode in ("light", "full"):
-            out = self.run_cli(*cli, "/eclipse-" + mode, task)
-            self.assertEqual(out.splitlines(), ["2", "--", "$eclipse-" + mode + " " + task])
+        for launcher in ("scripts/eclipse.js", ".codex/eclipse.js"):
+            cli = ["node", ROOT / launcher]
+            for mode in ("light", "full"):
+                out = self.run_cli(*cli, "/eclipse-" + mode, task)
+                self.assertEqual(out.splitlines(), ["2", "--", "$eclipse-" + mode + " " + task])
+            self.run_cli(*cli, "/eclipse-light", fail=True)
+            self.run_cli(*cli, "/eclipse-fullx", task, fail=True)
         self.assertFalse((self.root / "unexpected").exists())
-        self.run_cli(*cli, "/eclipse-light", fail=True)
-        self.run_cli(*cli, "/eclipse-fullx", task, fail=True)
 
     def test_exact_installed_files_per_client(self):
         cases = sorted((ROOT / "tests").glob("*/install.json"))
@@ -378,7 +379,7 @@ class Ports(unittest.TestCase):
         for case in cases:
             spec = json.loads(case.read_text())
             host = spec["host"]
-            self.assertTrue((ROOT / case.parent.name / "client.json").is_file())
+            self.assertTrue((ROOT / ("." + case.parent.name) / "client.json").is_file())
             for scope in ("project", "user"):
                 with self.subTest(client=host, scope=scope):
                     user = scope == "user"

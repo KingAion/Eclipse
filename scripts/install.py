@@ -11,11 +11,11 @@ import tempfile
 ROOT = Path(__file__).resolve().parents[1]
 NAME = "eclipse-v6"
 PORTS = {
-    "codex": ROOT / "codex",
-    "claude": ROOT / "claude-code",
-    "gemini": ROOT / "gemini-cli",
-    "opencode": ROOT / "opencode",
-    "hermes": ROOT / "hermes-agent",
+    "codex": ROOT / ".codex",
+    "claude": ROOT / ".claude-code",
+    "gemini": ROOT / ".gemini-cli",
+    "opencode": ROOT / ".opencode",
+    "hermes": ROOT / ".hermes-agent",
 }
 
 
@@ -291,7 +291,7 @@ def install(args):
         print("Claude hooks configured:", settings_path, "Review /hooks in Claude Code.")
         return
     if host == "opencode":
-        script = (port / "plugins/eclipse-v6.js").read_text(encoding="utf-8")
+        script = (port / "eclipse-v6.js.in").read_text(encoding="utf-8")
         script = script.replace("/* ECLIPSE_ARGV */ null", json.dumps(command))
         path = base / "plugins" / (NAME + ".js")
         install_file(path, script.encode(), project)

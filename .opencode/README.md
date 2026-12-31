@@ -29,4 +29,4 @@ For shell checks, add `--hooks` to a project install. Review `.opencode/plugins/
 
 The installer combines the [shared skill](../skills/eclipse-v6/SKILL.md) with the files in this folder. Install it from the full checkout so the [controller](../skills/eclipse-v6/scripts/loop.py) and [Full protocol](../skills/eclipse-v6/references/full.md) are included.
 
-[Client settings](client.json) · [Command template](command.md.in) · [Light and Full prompts](../scripts/modes.json) · [Local plugin](plugins/eclipse-v6.js)
+[Client settings](client.json) · [Command template](command.md.in) · [Light and Full prompts](../scripts/modes.json) · [Plugin template](eclipse-v6.js.in)

@@ -20,10 +20,10 @@ Each `install.json` lists the expected paths for project and profile installs. T
 
 | Client | Expected files | Additional checks |
 | --- | --- | --- |
-| [Codex](../codex/) | [codex](codex/install.json) | Skill discovery metadata and terminal arguments |
-| [Claude Code](../claude-code/) | [claude-code](claude-code/install.json) | Bash, Stop, task changes, VS Code context and settings merge |
-| [Gemini CLI](../gemini-cli/) | [gemini-cli](gemini-cli/install.json) | TOML commands, BeforeAgent / AfterAgent and task changes |
-| [OpenCode](../opencode/) | [opencode](opencode/install.json) | [Plugin callbacks](opencode/plugin.mjs) |
-| [Hermes Agent](../hermes-agent/) | [hermes-agent](hermes-agent/install.json) | Profile plugin and terminal events |
+| [Codex](../.codex/) | [codex](codex/install.json) | Skill discovery metadata and terminal arguments |
+| [Claude Code](../.claude-code/) | [claude-code](claude-code/install.json) | Bash, Stop, task changes, VS Code context and settings merge |
+| [Gemini CLI](../.gemini-cli/) | [gemini-cli](gemini-cli/install.json) | TOML commands, BeforeAgent / AfterAgent and task changes |
+| [OpenCode](../.opencode/) | [opencode](opencode/install.json) | [Plugin callbacks](opencode/plugin.mjs) |
+| [Hermes Agent](../.hermes-agent/) | [hermes-agent](hermes-agent/install.json) | Profile plugin and terminal events |
 
 Place new native fixtures beside the corresponding `install.json`. Keep Python test modules at the top level of `tests/` for automatic discovery. This suite uses local files and simulated events. It makes no model calls.

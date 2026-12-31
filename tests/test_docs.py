@@ -5,14 +5,17 @@ import unittest
 from urllib.parse import unquote, urlsplit
 
 ROOT = Path(__file__).resolve().parents[1]
-PAGES = (("README.md", "Docs/ru/README.md"), ("Docs/en/INSTALL.md", "Docs/ru/INSTALL.md"),
+PAGES = (("README.md", "Docs/ru/README.md"), ("CHANGELOG.md", "Docs/ru/CHANGELOG.md"),
+         ("Docs/en/INSTALL.md", "Docs/ru/INSTALL.md"),
          ("Docs/en/v6.md", "Docs/ru/v6.md"))
 CLIENTS = ("codex", "claude-code", "gemini-cli", "opencode", "hermes-agent")
 
 
 def pages():
-    yield ROOT / "README.md"
-    for folder in (*CLIENTS, "Docs", "tests", "benchmarks", "skills"):
+    yield from ROOT.glob("*.md")
+    for name in CLIENTS:
+        yield ROOT / ("." + name) / "README.md"
+    for folder in ("Docs", "tests", "benchmarks", "skills"):
         yield from (ROOT / folder).rglob("*.md")
 
 
@@ -28,6 +31,11 @@ def links(page):
 
 
 class Navigation(unittest.TestCase):
+    def test_changelog_navigation(self):
+        for home, history in zip(PAGES[0], PAGES[1]):
+            self.assertIn((ROOT / history, ""), list(links(ROOT / home)))
+            self.assertIn((ROOT / history, ""), list(links(ROOT / "Docs/README.md")))
+
     def test_language_switches_are_reciprocal(self):
         for en, ru in PAGES:
             for current, other in ((en, ru), (ru, en)):
@@ -35,7 +43,7 @@ class Navigation(unittest.TestCase):
 
     def test_client_navigation(self):
         for name in CLIENTS:
-            port = ROOT / name
+            port = ROOT / ("." + name)
             for home in PAGES[0]:
                 self.assertIn((port, ""), list(links(ROOT / home)), home)
             targets = {path for path, _ in links(port / "README.md")}
