@@ -75,6 +75,7 @@ class Ports(unittest.TestCase):
             for user in [False, True]:
                 with self.subTest(host=host, user=user):
                     dest = self.install(host, user=user)
+                    self.assertEqual((dest / "LICENSE").read_bytes(), (ROOT / "LICENSE").read_bytes())
                     self.install(host, user=user)
                     self.assertIn("name: eclipse-v6", (dest / "SKILL.md").read_text())
                     self.assertTrue((dest / "references/full.md").is_file())
@@ -84,6 +85,41 @@ class Ports(unittest.TestCase):
                         self.assertNotIn("CODEX_THREAD_ID", (dest / "references/full.md").read_text())
                     self.assertEqual((dest / "scripts/loop.py").read_bytes(),
                                      (ROOT / "skills" / NAME / "scripts/loop.py").read_bytes())
+
+    def test_license_upgrade_only_adds_the_missing_notice(self):
+        dest = self.install("claude", hooks=True)
+        notice = dest / "LICENSE"
+        notice.rename(self.home / "original")
+
+        def snapshot():
+            return {p.relative_to(self.root): (p.read_bytes(), p.stat().st_mtime_ns)
+                    for p in self.root.rglob("*") if p.is_file() and p != notice}
+
+        before = snapshot()
+        self.install("claude", hooks=True)
+        self.assertEqual(notice.read_bytes(), (ROOT / "LICENSE").read_bytes())
+        self.assertEqual(snapshot(), before)
+        notice.write_text("custom license")
+        self.install("claude", hooks=True, fail=True)
+        self.assertEqual(notice.read_text(), "custom license")
+        notice.rename(self.home / "custom")
+        notice.symlink_to(self.home / "original")
+        self.install("claude", hooks=True, fail=True)
+        self.assertTrue(notice.is_symlink())
+        self.assertEqual(snapshot(), before)
+
+    def test_missing_license_does_not_hide_custom_or_incomplete_install(self):
+        dest = self.install("codex")
+        notice = dest / "LICENSE"
+        notice.rename(self.home / "original")
+        skill = dest / "SKILL.md"
+        skill.write_text("custom skill")
+        self.install("codex", fail=True)
+        self.assertFalse(notice.exists())
+        self.assertEqual(skill.read_text(), "custom skill")
+        skill.rename(self.home / "custom")
+        self.install("codex", fail=True)
+        self.assertFalse(notice.exists())
 
     def test_manual_full_rechecks_changes_on_every_port(self):
         source = self.root / "receipt.json"

@@ -31,6 +31,7 @@ def package(host, client):
     # Keep local notes and build artifacts out of every installed client.
     required = ("SKILL.md", "references/full.md", "scripts/loop.py")
     files = {Path(name): (source / name).read_bytes() for name in required}
+    files[Path("LICENSE")] = (ROOT / "LICENSE").read_bytes()
     if host == "codex":
         files[Path("agents/openai.yaml")] = (PORTS[host] / "agents/openai.yaml").read_bytes()
         return files
@@ -114,12 +115,19 @@ def install_tree(dest, files, boundary, previous_release=None):
             current = f.read_bytes() if f.is_file() else None
             if current == expected:
                 continue
+            # Older installs lack the notice. Validate the whole bundle before adding it.
+            if relative == Path("LICENSE") and not f.exists():
+                updates.append((f, None, expected))
+                continue
             known = (previous_release or {}).get(relative.as_posix())
             if not known or current is None or hashlib.sha256(current).hexdigest() not in known:
                 raise ValueError(f"existing file differs, refusing overwrite: {f}")
             updates.append((f, current, expected))
         for path, current, expected in updates:
-            replace_checked(path, current, expected, boundary)
+            if current is None:
+                install_file(path, expected, boundary)
+            else:
+                replace_checked(path, current, expected, boundary)
             print("Updated:", path)
         return
     dest.parent.mkdir(parents=True, exist_ok=True)

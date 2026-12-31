@@ -4,6 +4,7 @@
   "user": ".gemini",
   "files": [
     "skills/eclipse-v6/SKILL.md",
+    "skills/eclipse-v6/LICENSE",
     "skills/eclipse-v6/references/full.md",
     "skills/eclipse-v6/scripts/loop.py",
     "skills/eclipse-v6/scripts/bridge.py",

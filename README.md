@@ -3,6 +3,9 @@
 </p>
 
 <h1 align="center">Eclipse</h1>
+<p align="center">
+  <a href="LICENSE"><img src="Docs/assets/license-mit.svg" alt="MIT License"></a>
+</p>
 <p align="center"><strong>When the facts change, find out which decisions still hold.</strong></p>
 <p align="center">
   <a href=".codex/">Codex</a> · <a href=".claude-code/">Claude Code</a> · <a href=".gemini-cli/">Gemini CLI</a> · <a href=".opencode/">OpenCode</a> · <a href=".hermes-agent/">Hermes Agent</a>
@@ -102,6 +105,12 @@ Light works inline. Full can report gaps inline when local writes are unavailabl
 The controller stores local state in `.loop-v6/` in the target project. Keep credentials and sensitive data out of journal IDs and command arguments. [Updates and removal](Docs/en/INSTALL.md#updates)
 
 </details>
+
+## License
+
+Eclipse is available under the [MIT License](LICENSE). You can use, modify and distribute it, including in commercial products. Keep the copyright and permission notices in all copies or substantial portions of the software.
+
+The installer includes the license in `skills/eclipse-v6/LICENSE` for all five clients.
 
 ---
 

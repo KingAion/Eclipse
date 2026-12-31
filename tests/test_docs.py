@@ -31,6 +31,13 @@ def links(page):
 
 
 class Navigation(unittest.TestCase):
+    def test_license_links(self):
+        for home, history in zip(PAGES[0], PAGES[1]):
+            targets = list(links(ROOT / home))
+            self.assertIn((ROOT / "Docs/assets/license-mit.svg", ""), targets)
+            self.assertIn((ROOT / "LICENSE", ""), targets)
+            self.assertIn((ROOT / "LICENSE", ""), list(links(ROOT / history)))
+
     def test_changelog_navigation(self):
         for home, history in zip(PAGES[0], PAGES[1]):
             self.assertIn((ROOT / history, ""), list(links(ROOT / home)))

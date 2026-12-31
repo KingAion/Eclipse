@@ -12,6 +12,7 @@
 
 ### Added
 
+- Eclipse now ships under the [MIT License](LICENSE). Rerun the installer with the same options to add `skills/eclipse-v6/LICENSE` to an existing installation.
 - [Claude Code](.claude-code/), [Gemini CLI](.gemini-cli/), [OpenCode](.opencode/) and [Hermes Agent](.hermes-agent/) join [Codex](.codex/). Each client has [Light and Full shortcuts](README.md#commands).
 - `guards` lists registered conditions. `--scope` lets you inspect and update evidence from a previous task without reopening it.
 - [English and Russian guides](Docs/) cover setup, client files and offline checks.
