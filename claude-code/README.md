@@ -23,7 +23,23 @@ The shortcut receives the task through `$ARGUMENTS` and resolves the Full protoc
 
 ## Optional hooks
 
-For Bash checks and the Stop event, add `--hooks` to a project install. Review `.claude/settings.local.json` or the separate candidate file.
+Run this from the checkout to install or update project hooks.
+
+```sh
+python3 -B scripts/install.py --host claude --project "/path/to/project" --hooks
+```
+
+The installer adds missing handlers to `.claude/settings.local.json`. Existing permissions and other hooks stay in place. It recognizes the two unmodified controller scripts from `fa5778f` and upgrades them in place. Keep your journal. A leftover `settings.eclipse-v6.candidate.json` from an older install is ignored. Do not merge it again.
+
+Open `/hooks` in the target project and check `PreToolUse` for Bash, `Stop`, `UserPromptSubmit` and `UserPromptExpansion`. Review the handlers before trusting them. Settings policy and client support can affect which events actually run. See the [Claude Code hook reference](https://code.claude.com/docs/en/hooks).
+
+### Returning after a question
+
+`close needs_input` followed by `Stop` leaves exact command guards in effect for the same project and session. On the next turn, use `resume` and `show` with the same `--session`. Record the verified evidence before retrying. A reply alone never changes a fact. An allowed attempt consumes `--once` even if the command fails. A new task cannot silently replace an unresolved guarded task.
+
+### VS Code
+
+The [expansion hook](https://code.claude.com/docs/en/hooks#userpromptexpansion) reads the slash command name and arguments directly. The submit hook also handles leading editor tags and standalone file paths. It does not scan arbitrary selections for commands. On clients without expansion events, send the command on its own if the editor adds unstructured text. When both events arrive with the same prompt ID, a temporary empty marker prevents repeated hints.
 
 ## Files
 

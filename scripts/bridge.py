@@ -2,8 +2,12 @@
 import hashlib
 import importlib.util
 import json
+import os
 from pathlib import Path
+import re
+import stat
 import sys
+import tempfile
 
 spec = importlib.util.spec_from_file_location("eclipse_controller", Path(__file__).with_name("loop.py"))
 controller = importlib.util.module_from_spec(spec)
@@ -13,7 +17,7 @@ spec.loader.exec_module(controller)
 COMMON = ("UserPromptSubmit", "PreToolUse", "PostToolUse")
 EVENTS = {
     "claude": {**{k: k for k in (*COMMON, "Stop", "PreCompact", "PostCompact", "SessionEnd")},
-               "PostToolUseFailure": "PostToolUse"},
+               "PostToolUseFailure": "PostToolUse", "UserPromptExpansion": "UserPromptSubmit"},
     "gemini": {"BeforeAgent": "UserPromptSubmit", "AfterAgent": "Stop",
                "BeforeTool": "PreToolUse", "AfterTool": "PostToolUse",
                "PreCompress": "PreCompact", "SessionEnd": "SessionEnd"},
@@ -22,6 +26,59 @@ EVENTS = {
 }
 SHELLS = {"claude": {"Bash"}, "gemini": {"run_shell_command"},
           "opencode": {"bash", "shell"}, "hermes": {"terminal"}}
+
+
+IDE_BLOCK = re.compile(r"<(ide_opened_file|ide_selection)\b[^>]*>.*?</\1>", re.S)
+IDE_PATH = re.compile(r"(?:@|file://|/|\./|~/|[a-zA-Z]:[\\/])[^\r\n<>]+\.[\w-]+(?::\d+(?::\d+)?)?")
+
+
+def claude_prompt(event):
+    """Prefer Claude's parsed slash command. Never search arbitrary selected text."""
+    if event["hook_event_name"] == "UserPromptExpansion":
+        name = event.get("command_name")
+        if event.get("expansion_type") != "slash_command" or name not in (
+                "eclipse-light", "eclipse-full", "eclipse-v6"):
+            return None
+        args = event.get("command_args") or ""
+        return "/" + name + " " + args if isinstance(args, str) else None
+    # Older clients may only send UserPromptSubmit with leading VS Code context.
+    prompt = event.get("prompt")
+    if not isinstance(prompt, str):
+        return None
+    prompt = prompt.lstrip()
+    while True:
+        block = IDE_BLOCK.match(prompt)
+        if block:
+            prompt = prompt[block.end():].lstrip()
+            continue
+        first, newline, rest = prompt.partition("\n")
+        if newline and IDE_PATH.fullmatch(first.rstrip()) and not controller.requested_mode(first):
+            prompt = rest.lstrip()
+            continue
+        return prompt
+
+
+def prompt_marker(event, session, mode):
+    """Correlate Claude's submit and expansion without storing any prompt text."""
+    token = event.get("prompt_id")
+    if not isinstance(token, str) or not token:
+        return None
+    tag = hashlib.sha256(f"{session}:{token}:{mode}".encode()).hexdigest()
+    try:
+        return Path(tempfile.gettempdir()) / (".eclipse-" + tag)
+    except OSError:
+        return None
+
+
+def consume_marker(path):
+    try:
+        info = path.lstat()
+        if stat.S_ISREG(info.st_mode) and info.st_uid == os.getuid() and info.st_size == 0:
+            path.unlink()
+            return True
+    except OSError:
+        pass
+    return False
 
 
 def convert(host, root, event):
@@ -34,7 +91,16 @@ def convert(host, root, event):
     key = host + "-" + hashlib.sha256(session.encode()).hexdigest()[:24]
     data = {"hook_event_name": kind, "session_id": key}
     prompt = event.get("prompt") or ""
+    if host == "claude" and kind == "UserPromptSubmit":
+        prompt = claude_prompt(event)
+        if prompt is None:
+            return {}
     mode = controller.requested_mode(prompt) if kind == "UserPromptSubmit" else None
+    marker = None
+    if host == "claude" and mode and prompt.lstrip().startswith("/eclipse-"):
+        marker = prompt_marker(event, key, mode)
+        if marker and native == "UserPromptExpansion" and consume_marker(marker):
+            return {}
     if kind == "UserPromptSubmit":
         data["prompt"] = prompt
     if kind in COMMON[1:]:
@@ -63,6 +129,12 @@ def convert(host, root, event):
             return controller.context(native, note)
         return {"systemMessage": result["systemMessage"]} if result.get("systemMessage") else {}
     if host == "claude":
+        if marker and note and native == "UserPromptSubmit":
+            # Missing temporary storage may duplicate a hint, never suppress it.
+            try:
+                marker.touch(mode=0o600, exist_ok=False)
+            except OSError:
+                pass
         return controller.context(native, note) if note else result
     if reason:
         return {"deny": reason}

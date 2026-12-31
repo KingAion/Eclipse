@@ -54,12 +54,15 @@ class Ports(unittest.TestCase):
 
     def event(self, host, name, **values):
         settings = json.loads((self.root / SETTINGS[host]).read_text())
-        group = settings["hooks"][name][0]
-        hook = group["hooks"][0]
+        handlers = [(group, hook) for group in settings["hooks"][name] for hook in group["hooks"]
+                    if "eclipse-v6/scripts/bridge.py" in hook.get("command", "")]
+        self.assertEqual(len(handlers), 1)
+        group, hook = handlers[0]
         self.assertEqual(hook["timeout"], 3 if host == "claude" else 3000)
         if group.get("matcher"):
-            self.assertRegex(values["tool_name"], group["matcher"])
-        payload = dict(hook_event_name=name, session_id="shared-id", **values)
+            self.assertRegex(values.get("tool_name") or values["command_name"], group["matcher"])
+        payload = dict(hook_event_name=name, session_id="shared-id")
+        payload.update(values)
         return json.loads(self.run_cli(*shlex.split(hook["command"]), event=payload))
 
     def session(self, context):
@@ -184,17 +187,31 @@ class Ports(unittest.TestCase):
         self.install("opencode", hooks=True, fail=True)
         self.assertEqual(path.read_text(), "custom")
 
-    def test_existing_settings_stay_intact(self):
+    def test_existing_settings_preserve_other_handlers_and_install_once(self):
         for host, rel in SETTINGS.items():
             f = self.root / rel
             f.parent.mkdir()
-            existing = '{"custom": 123}'
+            group = {"matcher": "Bash", "hooks": [{"type": "command", "command": "echo user"}]}
+            original = {"permissions": {"deny": ["Read(.env)"]}, "hooks": {"PreToolUse": [group]}}
+            existing = json.dumps(original)
             f.write_text(existing)
+            f.chmod(0o600)
             self.install(host, hooks=True)
+            first = f.read_bytes()
             self.install(host, hooks=True)
-            self.assertEqual(f.read_text(), existing)
+            self.assertEqual(f.read_bytes(), first)
             extra = f.parent / "settings.eclipse-v6.candidate.json"
-            self.assertIn("hooks", json.loads(extra.read_text()))
+            if host == "claude":
+                merged = json.loads(first)
+                self.assertEqual(merged["permissions"], original["permissions"])
+                self.assertEqual(merged["hooks"]["PreToolUse"][0], group)
+                self.assertEqual(len(merged["hooks"]["PreToolUse"]), 2)
+                self.assertEqual(f.stat().st_mode & 0o777, 0o600)
+                self.assertFalse(extra.exists())
+                self.event(host, "PreToolUse", tool_name="Bash", tool_input={"command": COMMAND})
+            else:
+                self.assertEqual(f.read_text(), existing)
+                self.assertIn("hooks", json.loads(extra.read_text()))
 
     def test_reject_unsupported_scopes_and_symlinks(self):
         self.install("hermes", hooks=True, fail=True)
@@ -376,3 +393,140 @@ class Ports(unittest.TestCase):
                     if scope == spec["hook_scope"]:
                         self.install(host, user=user, hooks=True)
                         self.assertEqual(snapshot() - before, files | set(spec["hooks"]))
+
+    def test_claude_guard_survives_needs_input_stop_and_resume(self):
+        dest = self.install("claude", hooks=True)
+        def prompt(text):
+            event = self.event("claude", "UserPromptSubmit", prompt=text)
+            return event.get("hookSpecificOutput", {}).get("additionalContext", "")
+        def attempt(command=COMMAND, session="shared-id"):
+            result = self.event("claude", "PreToolUse", tool_name="Bash",
+                                tool_input={"command": command}, session_id=session)
+            return result.get("hookSpecificOutput", {}).get("permissionDecision")
+        sid = self.session(prompt("/eclipse-full Check release"))
+        self.loop(dest, sid, "begin", "approved")
+        self.loop(dest, sid, "fact", "approved", "unknown", "pending")
+        self.loop(dest, sid, "guard", "approved", COMMAND, "--once")
+        self.loop(dest, sid, "close", "needs_input", "ask.user")
+        self.assertEqual(self.event("claude", "Stop"), {})
+        self.assertEqual(attempt(), "deny")
+        self.assertIsNone(attempt("echo unrelated"))
+        self.assertIsNone(attempt(session="another"))
+        self.assertEqual(self.event("claude", "Stop"), {})
+        self.assertIn("Light", prompt("/eclipse-light Status?"))
+        self.assertEqual(attempt(), "deny")
+        followup = prompt("Approved")
+        self.assertEqual(self.session(followup), sid)
+        self.assertIn("resume", followup)
+        self.assertEqual(attempt(), "deny")
+        self.loop(dest, sid, "resume")
+        self.loop(dest, sid, "fact", "approved", "pass", "approval.recorded")
+        self.loop(dest, sid, "close", "verified")
+        self.assertEqual(self.event("claude", "Stop"), {})
+        self.assertIsNone(attempt())
+        self.event("claude", "PostToolUse", tool_name="Bash", tool_input={"command": COMMAND},
+                   tool_response={"exit_code": 0})
+        self.assertEqual(attempt(), "deny")
+        state = json.loads((self.root / ".loop-v6" / (sid + ".json")).read_text())
+        self.assertEqual(next(iter(state["calls"].values()))["exit"], 0)
+
+    def test_claude_vscode_use_actual_command_with_editor_context(self):
+        self.install("claude", hooks=True)
+        def submit(text):
+            result = self.event("claude", "UserPromptSubmit", prompt=text)
+            return result.get("hookSpecificOutput", {}).get("additionalContext", "")
+        sid = self.session(submit("/eclipse-full Check"))
+        selection = "<ide_selection>line 1\n/eclipse-light\nretry</ide_selection>"
+        opened = "<ide_opened_file>/a path/to/file.py</ide_opened_file>"
+        for prefix in [selection, opened, opened + "\n" + selection, "/a path/to/file.py"]:
+            with self.subTest(prefix=prefix):
+                note = submit(prefix + "\n/eclipse-full Amend")
+                self.assertEqual(self.session(note), sid)
+                self.assertNotIn("prior effect", note)
+                self.assertIn("recheck affected", note)
+        for text in [selection, opened + "\nExplain /eclipse-full", "~~~\n/eclipse-full\n~~~",
+                     "Example:\n/eclipse-full", "<ide_selection>\n/eclipse-full",
+                     "Please explain /eclipse-light", "quoted /eclipse-full"]:
+            self.assertEqual(submit(text), "")
+
+    def test_claude_expansion_uses_command_metadata(self):
+        self.install("claude", hooks=True)
+        def expand(name, args):
+            event = self.event("claude", "UserPromptExpansion", expansion_type="slash_command",
+                               command_name=name, command_args=args,
+                               prompt="arbitrary selection containing /eclipse-light\nmore text")
+            out = event["hookSpecificOutput"]
+            self.assertEqual(out["hookEventName"], "UserPromptExpansion")
+            return out["additionalContext"]
+        full = expand("eclipse-full", "Amend the limit")
+        self.assertIn("recheck affected", full)
+        self.assertEqual(self.session(full), self.session(expand("eclipse-v6", "Loop Full check")))
+        self.assertNotIn("--session", expand("eclipse-light", "Quick check"))
+        self.assertEqual(self.event("claude", "UserPromptExpansion", expansion_type="mcp_prompt",
+                                    command_name="eclipse-full", command_args="check"), {})
+
+    def test_claude_correlated_submit_and_expansion(self):
+        self.install("claude", hooks=True)
+        scratch = self.home / "scratch"
+        scratch.mkdir()
+        self.env["TMPDIR"] = str(scratch)
+        common = dict(prompt_id="one")
+        submit = self.event("claude", "UserPromptSubmit", prompt="/eclipse-full Test", **common)
+        self.assertIn("--session", submit["hookSpecificOutput"]["additionalContext"])
+        self.assertEqual([f.stat().st_size for f in scratch.iterdir()], [0])
+        expansion = dict(expansion_type="slash_command", command_name="eclipse-full", command_args="Test")
+        self.assertEqual(self.event("claude", "UserPromptExpansion", **expansion, **common), {})
+        self.assertFalse((self.root / ".loop-v6").exists())
+        self.assertFalse(list(scratch.iterdir()))
+        common["prompt_id"] = "two"
+        result = self.event("claude", "UserPromptExpansion", **expansion, **common)
+        self.assertIn("--session", result["hookSpecificOutput"]["additionalContext"])
+
+    def test_claude_invalid_settings_do_not_install_partial_hooks(self):
+        settings = self.root / SETTINGS["claude"]
+        settings.parent.mkdir()
+        for bad in ["{broken", "[]", '{"hooks":[]}', '{"hooks":{},"hooks":{}}',
+                    '{"hooks":{"PreToolUse":[{}]}}', '{"disableAllHooks":true}']:
+            with self.subTest(bad=bad):
+                settings.write_text(bad)
+                self.install("claude", hooks=True, fail=True)
+                self.assertEqual(settings.read_text(), bad)
+                self.assertFalse((settings.parent / "skills").exists())
+        outside = self.home / "outside.json"
+        settings.rename(outside)
+        settings.symlink_to(outside)
+        self.install("claude", hooks=True, fail=True)
+        self.assertTrue(settings.is_symlink())
+        self.assertEqual(outside.read_text(), bad)
+
+    def test_claude_hook_conflict_and_local_edits_stay_intact(self):
+        dest = self.install("claude", hooks=True)
+        settings = self.root / SETTINGS["claude"]
+        data = json.loads(settings.read_text())
+        data["hooks"]["PreToolUse"][0]["matcher"] = "^Other$"
+        settings.write_text(json.dumps(data))
+        self.install("claude", hooks=True, fail=True)
+        self.assertEqual(json.loads(settings.read_text()), data)
+        custom = dest / "scripts/bridge.py"
+        custom.write_text("# local changes")
+        self.install("claude", fail=True)
+        self.assertEqual(custom.read_text(), "# local changes")
+
+    def test_claude_stopped_guard_rechecks_source_before_allowing(self):
+        dest = self.install("claude", hooks=True)
+        signal = self.event("claude", "UserPromptSubmit", prompt="/eclipse-full Check")
+        sid = self.session(signal["hookSpecificOutput"]["additionalContext"])
+        source = self.root / "approval.json"
+        source.write_text('{"allowed":true}')
+        self.loop(dest, sid, "begin", "go")
+        self.loop(dest, sid, "fact", "go", "pass", "approved", "--source", source.name,
+                  "--pointer", "/allowed", "--expect-json", "true")
+        self.loop(dest, sid, "guard", "go", COMMAND)
+        self.loop(dest, sid, "close", "verified")
+        self.assertEqual(self.event("claude", "Stop"), {})
+        source.write_text('{"allowed":false}')
+        for _ in range(2):
+            denied = self.event("claude", "PreToolUse", tool_name="Bash", tool_input={"command": COMMAND})
+            self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
+            self.run_cli(sys.executable, "-B", dest / "scripts/loop.py",
+                         "--session", sid, "begin", "unrelated", fail=True)

@@ -1,5 +1,6 @@
-"""Install Eclipse into one host. No package downloads or changes to existing configs."""
+"""Install Eclipse in one client. Optional Claude hooks merge into local JSON settings."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -65,6 +66,8 @@ def config(host, events, command):
         group = {"hooks": [hook]}
         if host == "claude" and event.startswith(("PreTool", "PostTool")):
             group["matcher"] = "^Bash$"
+        if host == "claude" and event == "UserPromptExpansion":
+            group["matcher"] = "^eclipse-(light|full|v6)$"
         if host == "gemini":
             hook["name"] = "eclipse-v6-" + event.lower()
             if event in ("BeforeTool", "AfterTool"):
@@ -84,14 +87,40 @@ def check_path(path, boundary):
     raise ValueError("path outside installation directory")
 
 
-def install_tree(dest, files, boundary):
+def replace_checked(path, previous, data, boundary):
+    """Replace a verified regular file without exposing a partial write."""
+    check_path(path, boundary)
+    if not path.is_file() or path.read_bytes() != previous:
+        raise ValueError(f"{path} changed during installation, rerun the installer")
+    if data == previous:
+        return
+    with tempfile.TemporaryDirectory(dir=path.parent) as tmp:
+        staged = Path(tmp) / path.name
+        staged.write_bytes(data)
+        staged.chmod(path.stat().st_mode & 0o777)
+        check_path(path, boundary)
+        if path.read_bytes() != previous:
+            raise ValueError(f"{path} changed during installation, rerun the installer")
+        os.replace(staged, path)
+
+
+def install_tree(dest, files, boundary, previous_release=None):
     check_path(dest, boundary)
     if dest.exists():
+        updates = []
         for relative, expected in files.items():
             f = dest / relative
             check_path(f, boundary)
-            if not f.is_file() or f.read_bytes() != expected:
-                raise ValueError(f"existing files differ in {dest}, refusing overwrite")
+            current = f.read_bytes() if f.is_file() else None
+            if current == expected:
+                continue
+            known = (previous_release or {}).get(relative.as_posix())
+            if not known or current is None or hashlib.sha256(current).hexdigest() != known:
+                raise ValueError(f"existing file differs, refusing overwrite: {f}")
+            updates.append((f, current, expected))
+        for path, current, expected in updates:
+            replace_checked(path, current, expected, boundary)
+            print("Updated:", path)
         return
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
@@ -112,6 +141,57 @@ def install_file(path, data, boundary):
     path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("xb") as file:
         file.write(data)
+
+
+def unique_keys(pairs):
+    obj = dict(pairs)
+    if len(obj) != len(pairs):
+        raise ValueError("duplicate JSON key")
+    return obj
+
+
+def claude_settings(path, definitions, project):
+    """Preflight before touching any installed files. Only append absent handlers."""
+    check_path(path, project)
+    if not path.exists():
+        return None, definitions
+    if not path.is_file():
+        raise ValueError(f"expected regular settings file: {path}")
+    raw = path.read_bytes()
+    try:
+        settings = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_keys)
+    except ValueError as exc:
+        raise ValueError(f"invalid JSON in {path}, hooks not installed: {exc}") from exc
+    if not isinstance(settings, dict) or not isinstance(settings.get("hooks", {}), dict):
+        raise ValueError(f"expected JSON objects for settings and hooks in {path}")
+    if settings.get("disableAllHooks"):
+        raise ValueError(f"disableAllHooks is set in {path}, Eclipse hooks not enabled")
+    hooks = settings.setdefault("hooks", {})
+    changed = False
+    for event, (wanted,) in json.loads(definitions)["hooks"].items():
+        groups = hooks.setdefault(event, [])
+        if not isinstance(groups, list):
+            raise ValueError(f"expected an array at hooks.{event} in {path}")
+        found = False
+        expected = wanted["hooks"][0]
+        for group in groups:
+            if not isinstance(group, dict) or not isinstance(group.get("hooks"), list):
+                raise ValueError(f"invalid hook group at hooks.{event} in {path}")
+            for entry in group["hooks"]:
+                if not isinstance(entry, dict):
+                    raise ValueError(f"invalid handler at hooks.{event} in {path}")
+                command = entry.get("command")
+                if not isinstance(command, str) or "/eclipse-v6/scripts/bridge.py" not in command:
+                    continue
+                if (found or entry != expected or group.get("matcher") != wanted.get("matcher")):
+                    raise ValueError(f"conflicting Eclipse handler for {event} in {path}, review it before installing")
+                found = True
+        if not found:
+            groups.append(wanted)
+            changed = True
+    if not changed:
+        return raw, raw
+    return raw, (json.dumps(settings, indent=2, ensure_ascii=False, allow_nan=False) + "\n").encode()
 
 
 def mode_files(host, client, base, legacy_prompts=False):
@@ -176,7 +256,19 @@ def install(args):
         check_path(path, boundary)
         if path.exists() and (not path.is_file() or path.read_bytes() != data):
             raise ValueError(f"existing shortcut differs, refusing overwrite: {path}")
-    install_tree(dest, package(host, client), boundary)
+    if args.hooks and host != "hermes":
+        command = [str(Path(sys.executable).absolute()), "-I", "-B"]
+        scripts = dest / "scripts"
+        if host == "codex":
+            command += [str(scripts / "loop.py"), "--root", str(project), "hook"]
+        else:
+            command += [str(scripts / "bridge.py"), host, str(project)]
+        if host == "claude":
+            hooks = client["hooks"]
+            settings_path = project / hooks["file"]
+            original, merged = claude_settings(
+                settings_path, config(host, hooks["events"], command), project)
+    install_tree(dest, package(host, client), boundary, client.get("upgrade_from_fa5778f"))
     for path, data in shortcuts:
         install_file(path, data, boundary)
     print("Eclipse:", dest)
@@ -190,12 +282,13 @@ def install(args):
         print("Review the plugin, then run hermes plugins enable eclipse-v6.")
         print('Start Hermes with ECLIPSE_ROOT="$PWD" in the intended local project.')
         return
-    command = [str(Path(sys.executable).absolute()), "-I", "-B"]
-    scripts = dest / "scripts"
-    if host == "codex":
-        command += [str(scripts / "loop.py"), "--root", str(project), "hook"]
-    else:
-        command += [str(scripts / "bridge.py"), host, str(project)]
+    if host == "claude":
+        if original is None:
+            install_file(settings_path, merged, project)
+        else:
+            replace_checked(settings_path, original, merged, project)
+        print("Claude hooks configured:", settings_path, "Review /hooks in Claude Code.")
+        return
     if host == "opencode":
         script = (port / "plugins/eclipse-v6.js").read_text(encoding="utf-8")
         script = script.replace("/* ECLIPSE_ARGV */ null", json.dumps(command))

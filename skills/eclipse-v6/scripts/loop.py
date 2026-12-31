@@ -227,10 +227,16 @@ def signature(cmd):return digest(cmd.encode())
 def apply(s,root,a):
     mode=a.action
     if mode=='begin':
+        if s.get('guards'):
+            refresh(s,root)
+            require(s['status']=='verified' and all(val(s['nodes'],g['gate'])==PASS
+                    for g in s['guards'].values()),
+                    'existing task has unresolved guards, use resume or start a separate session')
         require(not s or not s['active'] or consistent(s),'active task exists, resume or close it first')
         s.clear();s.update(blank(a.goals))
     elif mode=='resume':
         s.pop('light_turn',None)
+        s.pop('reminded',None)
         s.update(active=True,status='open',retry=0,wake=True)
     elif mode=='coverage':
         refresh(s,root)
@@ -307,6 +313,19 @@ def requested_mode(prompt):
     match=MODE_PREFIX.match(prompt) if isinstance(prompt,str) else None
     return match[1].lower() if match else None
 
+def guarded_command(s,e):
+    if not s['guards'] or e['hook_event_name'] not in ('PreToolUse','PostToolUse'):
+        return None
+    if e.get('tool_name') not in ('Bash','exec_command','shell_command'):
+        return None
+    inp=e.get('tool_input')
+    cmd=(inp.get('command') or inp.get('cmd')) if isinstance(inp,dict) else None
+    if isinstance(cmd,str):
+        key=signature(cmd)
+        if key in s['guards']:return key
+
+RESUME_NOTE='Eclipse: guards still apply. Use resume, then show, before updating evidence.'
+
 def hook(root,e):
     kind=e['hook_event_name']
     mode=requested_mode(e.get('prompt','')) if kind=='UserPromptSubmit' else None
@@ -328,6 +347,8 @@ def hook(root,e):
         focus=modes or ['check prerequisites']
         with locked(root,e['session_id']) as old:
             if not old or not old['active']:
+                if old and old['guards'] and old['status']!='verified':
+                    focus.append(RESUME_NOTE)
                 return context(kind,'Full: '+', '.join(focus))
             if old.pop('light_turn',False):old['wake']=True
             changed=refresh(old,root)
@@ -340,12 +361,19 @@ def hook(root,e):
             if fresh:return context(kind,'Full: '+', '.join(fresh))
             return
     with locked(root,e['session_id']) as s:
-        if not s or not s['active']:return
+        if not s:return
+        key=guarded_command(s,e)
+        # Stop ends completion checks. Registered commands still need fresh evidence.
+        if not s['active']:
+            if kind=='UserPromptSubmit' and s['guards'] and s['status'] in ('needs_input','unverified','open') and not s.get('reminded'):
+                s['reminded']=True
+                return context(kind,RESUME_NOTE)
+            if key is None:return
         if kind=='UserPromptSubmit' and s.pop('light_turn',False):s['wake']=True
         # Light suppresses the Full completion retry, never a registered command guard.
         if s.get('light_turn'):
             if kind in ('PostModelRequest','Stop'):return
-            if kind in ('PreToolUse','PostToolUse') and not s['guards']:return
+            if kind in ('PreToolUse','PostToolUse') and key is None:return
         if kind=='PostModelRequest':
             s['requests']+=1
             return
@@ -353,12 +381,10 @@ def hook(root,e):
             s['wake']=True
             return
         dirty=refresh(s,root)
-        note=brief(s) if not s.get('light_turn') and kind in ('PreToolUse','PostToolUse','UserPromptSubmit') and (s['wake'] or dirty) else None
+        note=brief(s) if s['active'] and not s.get('light_turn') and kind in ('PreToolUse','PostToolUse','UserPromptSubmit') and (s['wake'] or dirty) else None
         if kind in ('PreToolUse','PostToolUse','UserPromptSubmit'):
-            inp=e.get('tool_input')
-            cmd=(inp.get('command') or inp.get('cmd')) if isinstance(inp,dict) else None
-            g=s['guards'].get(signature(cmd)) if isinstance(cmd,str) and e.get('tool_name') in ('Bash','exec_command','shell_command') else None
-            if g:
+            if key is not None:
+                g=s['guards'][key]
                 k=ident(g['gate'])
                 if kind=='PreToolUse':
                     if val(s['nodes'],k)!=PASS:return deny('Eclipse v6 | prerequisite '+k+' is '+val(s['nodes'],k))
@@ -367,7 +393,7 @@ def hook(root,e):
                 else:
                     res=e.get('tool_response')
                     code=res.get('exit_code') if isinstance(res,dict) else None
-                    s['calls'][signature(cmd)]={'gate':k,'exit':code if type(code)==int else None}
+                    s['calls'][key]={'gate':k,'exit':code if type(code)==int else None}
                     if type(code)==int and code!=0:
                         note='Eclipse v6 | command failed. Check the affected result before accepting it.'
                         s['status']='open'

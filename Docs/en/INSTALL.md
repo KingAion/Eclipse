@@ -60,6 +60,8 @@ python3 -B scripts/install.py --host claude --project "/path/to/project"
 
 Type `/eclipse-light` or `/eclipse-full`. Both commands are explicit [Claude Code skills](https://code.claude.com/docs/en/skills) in `.claude/skills/`. A user install uses `~/.claude/skills/` or `$CLAUDE_CONFIG_DIR/skills/`. Optional project hooks use `--hooks` and `.claude/settings.local.json`.
 
+For command guards, run the project installer with `--hooks`. It merges missing handlers into the local settings and preserves existing permissions and other hooks. It stops on invalid JSON, conflicting Eclipse entries or locally disabled hooks. Check `/hooks` in Claude Code. A previous candidate file needs no manual merge. See [updating, VS Code and resuming a guarded task](../../claude-code/README.md#optional-hooks).
+
 ## Gemini CLI
 
 [Client files](../../gemini-cli/README.md) · [Tests](../../tests/gemini-cli/)
@@ -94,8 +96,8 @@ The optional plugin requires `--user --hooks`. Review `~/.hermes/plugins/eclipse
 
 ## Updates
 
-- Reinstalling identical files is safe. If an installed file differs, the installer stops. Back up the existing Eclipse folders outside client discovery paths before replacing them. Move only `eclipse-v6`, `eclipse-light`, `eclipse-full` and their corresponding command or plugin files. Keep unrelated client settings intact.
-- Existing Codex, Claude Code and Gemini hook settings are preserved. Review the adjacent `*.candidate.json` file when present. Merge the required entries once and verify their absolute paths after a move.
+- Reinstalling identical files is safe. Claude Code automatically updates unmodified `loop.py` and `bridge.py` from `fa5778f`. For other differences, the installer stops. Back up customized Eclipse files outside client discovery paths before replacing them.
+- For Codex and Gemini, review the adjacent `*.candidate.json` file when present. Merge the required entries once and verify their absolute paths after a move.
 - To uninstall, disable the Eclipse hooks or plugin, remove only the Eclipse entries from client settings and move the installed Eclipse files out of the paths above. The project journal `.loop-v6/` stays local. Keep secrets out of journal IDs and command arguments.
 - To test the controller offline, run `python3 -B examples/delivery.py` in the checkout. The expected sequence is `pass → unknown → pass`.
 
