@@ -96,7 +96,7 @@ The optional plugin requires `--user --hooks`. Review `~/.hermes/plugins/eclipse
 
 ## Updates
 
-- Reinstalling identical files is safe. Claude Code automatically updates unmodified `loop.py` and `bridge.py` from `fa5778f`. For other differences, the installer stops. Back up customized Eclipse files outside client discovery paths before replacing them.
+- Rerun the same installer command with the same options for each client. The installer recognizes [unmodified files](../../scripts/previous-releases.json) from `fa5778f` and `37d5af8` and stops on custom changes. Back up customized files outside client discovery paths. Keep `.loop-v6/`. The updated controller upgrades the journal on first successful access and preserves registered commands and attempts.
 - For Codex and Gemini, review the adjacent `*.candidate.json` file when present. Merge the required entries once and verify their absolute paths after a move.
 - To uninstall, disable the Eclipse hooks or plugin, remove only the Eclipse entries from client settings and move the installed Eclipse files out of the paths above. The project journal `.loop-v6/` stays local. Keep secrets out of journal IDs and command arguments.
 - To test the controller offline, run `python3 -B examples/delivery.py` in the checkout. The expected sequence is `pass → unknown → pass`.

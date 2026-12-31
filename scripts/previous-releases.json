@@ -1,0 +1,37 @@
+{
+  "common": {
+    "scripts/loop.py": [
+      "1be171c7ca2f78da396cc66de5df69bde1d3db559bda4905a6c72d91268fe79a",
+      "fe9260b7b5e63c89f61a8a09a324e220e8fbd5e57df757d09c3f90e6a51dce44"
+    ],
+    "scripts/bridge.py": [
+      "255652d2fd7702b38cf88916fda20bf8505a9ea4d7dbdc1385f796d789775cfe",
+      "9350be8f6115411444578866844939b157d57fea5d72a5863a5ac73feddecdb1"
+    ]
+  },
+  "codex": {
+    "references/full.md": [
+      "18eee06949f800fd464dbabf4e9a591dacc66dc43e2df55922261e35cd7f89d8"
+    ]
+  },
+  "claude": {
+    "references/full.md": [
+      "8d2a540c692723ccfe13b204794fec3bf1c111b8ec24713ed998df87056f543c"
+    ]
+  },
+  "gemini": {
+    "references/full.md": [
+      "8d2a540c692723ccfe13b204794fec3bf1c111b8ec24713ed998df87056f543c"
+    ]
+  },
+  "opencode": {
+    "references/full.md": [
+      "9f7a5864bed6b305734ac82c3742466dba38211b9123196bbc9dd370058a99ff"
+    ]
+  },
+  "hermes": {
+    "references/full.md": [
+      "27929424dbc527ecce5be80567471d4a3a3ad6a651c2ca2286d6a052ddafa9ea"
+    ]
+  }
+}

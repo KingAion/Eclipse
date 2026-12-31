@@ -2,10 +2,6 @@
   "project": ".claude",
   "user": ".claude",
   "user_env": "CLAUDE_CONFIG_DIR",
-  "upgrade_from_fa5778f": {
-    "scripts/loop.py": "1be171c7ca2f78da396cc66de5df69bde1d3db559bda4905a6c72d91268fe79a",
-    "scripts/bridge.py": "255652d2fd7702b38cf88916fda20bf8505a9ea4d7dbdc1385f796d789775cfe"
-  },
   "skill_hint": "Claude Code. Resolve supporting files under ${CLAUDE_SKILL_DIR}.",
   "full_source": "Use ${CLAUDE_SKILL_DIR}/../eclipse-v6/references/full.md.",
   "hooks": {

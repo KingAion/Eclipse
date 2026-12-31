@@ -10,7 +10,7 @@ python3 -B -m unittest discover -s tests -v
 
 | Suite | Coverage |
 | --- | --- |
-| [Skill and controller](test_skill.py) | Evidence changes, unknowns, cycles, command guards and the delivery example |
+| [Skill and controller](test_skill.py) | Evidence changes, cycles, session guards, journal upgrades, concurrent attempts and the delivery example |
 | [Client integration](test_ports.py) | Temporary project and profile installs, shortcut rendering, optional hooks, session isolation and plugin callbacks |
 | [Navigation](test_docs.py) | Language switches, path case, client pages and anchors |
 
@@ -21,8 +21,8 @@ Each `install.json` lists the expected paths for project and profile installs. T
 | Client | Expected files | Additional checks |
 | --- | --- | --- |
 | [Codex](../codex/) | [codex](codex/install.json) | Skill discovery metadata and terminal arguments |
-| [Claude Code](../claude-code/) | [claude-code](claude-code/install.json) | Bash hooks and Stop |
-| [Gemini CLI](../gemini-cli/) | [gemini-cli](gemini-cli/install.json) | TOML commands and BeforeAgent / AfterAgent |
+| [Claude Code](../claude-code/) | [claude-code](claude-code/install.json) | Bash, Stop, task changes, VS Code context and settings merge |
+| [Gemini CLI](../gemini-cli/) | [gemini-cli](gemini-cli/install.json) | TOML commands, BeforeAgent / AfterAgent and task changes |
 | [OpenCode](../opencode/) | [opencode](opencode/install.json) | [Plugin callbacks](opencode/plugin.mjs) |
 | [Hermes Agent](../hermes-agent/) | [hermes-agent](hermes-agent/install.json) | Profile plugin and terminal events |
 

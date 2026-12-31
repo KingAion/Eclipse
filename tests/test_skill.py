@@ -1,4 +1,5 @@
 """Black-box checks for the shipped skill, installer and optional hook protocol."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
@@ -124,6 +125,102 @@ class SkillTest(unittest.TestCase):
         self.loop("fact", "ready", "pass", "evidence")
         self.assertFalse(denied())
         self.assertTrue(denied())
+
+    def test_guard_retains_only_its_dependencies_and_preserves_rules(self):
+        source = self.project / "approval.json"
+        source.write_text('{"ok":false}')
+        evidence = ("--source", source.name, "--pointer", "/ok", "--expect-json", "true")
+        self.loop("begin", "other")
+        self.loop("fact", "other", "unknown", "pending")
+        self.loop("fact", "check", "fail", "review", *evidence)
+        self.loop("fact", "signed", "unknown", "waiting", "--after", "check")
+        self.loop("link", "route", "any", "signed", "backup")
+        self.loop("link", "ready", "all", "route", "check")
+        self.loop("guard", "ready", "echo old")
+        self.loop("close", "needs_input", "question")
+        self.loop("begin", "ready")
+        self.loop("fact", "ready", "pass", "different")
+        self.loop("close", "verified")
+
+        ledger = self.project / ".loop-v6/demo.json"
+        before = ledger.read_bytes()
+        self.assertNotIn(b"echo old", before)
+        self.assertEqual(set(json.loads(before)["retained"]["1"]), {"ready", "route", "check", "signed"})
+        self.assertEqual(self.loop("guards", "echo other")["guards"], [])
+        self.assertIn(["backup", "unknown", "missing"],
+                      self.loop("--scope", "1", "coverage")["ready"]["evidence"])
+        for args in [("fact", "other", "pass", "done"), ("fact", "route", "pass", "done"),
+                     ("fact", "check", "pass", "done"), ("fact", "signed", "pass", "done"),
+                     ("fact", "check", "pass", "done", *evidence[:-1], "false"),
+                     ("link", "ready", "any", "check"), ("begin", "new")]:
+            self.loop("--scope", "1", *args, success=False)
+        self.loop("guard", "ready", "echo old", success=False)
+        self.assertEqual(before, ledger.read_bytes())
+        self.loop("--scope", "1", "fact", "backup", "pass", "confirmed")
+        self.assertEqual(self.loop("--scope", "1", "show")["goals"], {"ready": "fail"})
+        source.write_text('{"ok":true}')
+        self.assertEqual(self.loop("guards", "echo old")["guards"][0]["state"], "pass")
+        source.unlink()
+        self.assertEqual(self.loop("guards")["guards"][0]["state"], "unknown")
+        self.assertEqual(self.loop("show")["status"], "verified")
+
+    def test_guard_upgrade_and_concurrent_attempts(self):
+        command = "echo original"
+        self.loop("begin", "go")
+        self.loop("fact", "go", "pass", "check")
+        self.loop("guard", "go", command, "--once")
+        self.loop("close", "verified")
+        path = self.project / ".loop-v6/demo.json"
+        old = json.loads(path.read_text())
+        old.update(schema=1, active=False, reminded=True)
+        del old["retained"], old["scope"]
+        for guard in old["guards"].values():
+            del guard["scope"]
+        path.write_text(json.dumps(old))
+
+        self.loop("begin", "go")
+        self.loop("fact", "go", "fail", "unrelated")
+        self.loop("close", "infeasible", "refused")
+        self.loop("guard", "go", command, "--once", success=False)
+        self.assertEqual(json.loads(path.read_text())["schema"], 2)
+        event = dict(session_id="demo", tool_name="Bash", tool_input={"command": command})
+        pre = json.dumps(dict(event, hook_event_name="PreToolUse"))
+        with ThreadPoolExecutor(max_workers=2) as pool:
+            results = list(pool.map(lambda _: self.loop("hook", data=pre), range(2)))
+        self.assertEqual(results.count({}), 1)
+        self.assertIn("attempt already reserved", json.dumps(results))
+        post = dict(event, hook_event_name="PostToolUse", tool_response={"exit_code": 1})
+        self.assertEqual(self.loop("hook", data=json.dumps(post)), {})
+        self.assertEqual(self.loop("show")["status"], "infeasible")
+        self.loop("begin", "next")
+        self.loop("hook", data=json.dumps(dict(session_id="demo", hook_event_name="SessionEnd")))
+        self.assertEqual(self.loop("hook", data=pre)["hookSpecificOutput"]["permissionDecision"], "deny")
+        self.assertEqual(self.loop("guards", command)["guards"], [
+            dict(scope=1, gate="go", once=True, used=True, retained=True, state="pass", exit=1)])
+
+    def test_multiple_guard_scopes_and_damaged_evidence(self):
+        def attempt(command):
+            event = dict(session_id="demo", hook_event_name="PreToolUse",
+                         tool_name="Bash", tool_input={"command": command})
+            return self.loop("hook", data=json.dumps(event)).get("hookSpecificOutput", {})
+
+        for label in ("first", "second"):
+            self.loop("begin", "go")
+            self.loop("fact", "go", "unknown", "pending")
+            self.loop("guard", "go", "echo " + label)
+            self.loop("close", "needs_input", "question")
+        self.loop("begin", "go")
+        self.loop("--scope", "2", "fact", "go", "pass", "confirmed")
+        self.assertIn("--scope 1 show", attempt("echo first")["permissionDecisionReason"])
+        self.assertEqual(attempt("echo second"), {})
+        self.assertEqual(self.loop("show")["goals"], {"go": "unknown"})
+        path = self.project / ".loop-v6/demo.json"
+        broken = json.loads(path.read_text())
+        del broken["retained"]["2"]
+        path.write_text(json.dumps(broken))
+        self.assertEqual(attempt("echo second")["permissionDecision"], "deny")
+        self.assertEqual(attempt("echo unrelated"), {})
+        self.assertEqual(json.loads(path.read_text()), broken)
 
     def test_install_preserves_existing_files(self):
         installer = ROOT / "scripts/install.py"

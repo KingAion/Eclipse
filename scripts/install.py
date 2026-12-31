@@ -115,7 +115,7 @@ def install_tree(dest, files, boundary, previous_release=None):
             if current == expected:
                 continue
             known = (previous_release or {}).get(relative.as_posix())
-            if not known or current is None or hashlib.sha256(current).hexdigest() != known:
+            if not known or current is None or hashlib.sha256(current).hexdigest() not in known:
                 raise ValueError(f"existing file differs, refusing overwrite: {f}")
             updates.append((f, current, expected))
         for path, current, expected in updates:
@@ -268,7 +268,8 @@ def install(args):
             settings_path = project / hooks["file"]
             original, merged = claude_settings(
                 settings_path, config(host, hooks["events"], command), project)
-    install_tree(dest, package(host, client), boundary, client.get("upgrade_from_fa5778f"))
+    releases = json.loads((ROOT / "scripts/previous-releases.json").read_text(encoding="utf-8"))
+    install_tree(dest, package(host, client), boundary, {**releases["common"], **releases[host]})
     for path, data in shortcuts:
         install_file(path, data, boundary)
     print("Eclipse:", dest)

@@ -415,9 +415,7 @@ class Ports(unittest.TestCase):
         self.assertEqual(self.event("claude", "Stop"), {})
         self.assertIn("Light", prompt("/eclipse-light Status?"))
         self.assertEqual(attempt(), "deny")
-        followup = prompt("Approved")
-        self.assertEqual(self.session(followup), sid)
-        self.assertIn("resume", followup)
+        self.assertEqual(prompt("Approved"), "")
         self.assertEqual(attempt(), "deny")
         self.loop(dest, sid, "resume")
         self.loop(dest, sid, "fact", "approved", "pass", "approval.recorded")
@@ -525,8 +523,67 @@ class Ports(unittest.TestCase):
         self.loop(dest, sid, "close", "verified")
         self.assertEqual(self.event("claude", "Stop"), {})
         source.write_text('{"allowed":false}')
-        for _ in range(2):
+        for task in ("independent", "go"):
+            self.loop(dest, sid, "begin", task)
+            self.loop(dest, sid, "fact", task, "pass", "other.source")
             denied = self.event("claude", "PreToolUse", tool_name="Bash", tool_input={"command": COMMAND})
             self.assertEqual(denied["hookSpecificOutput"]["permissionDecision"], "deny")
-            self.run_cli(sys.executable, "-B", dest / "scripts/loop.py",
-                         "--session", sid, "begin", "unrelated", fail=True)
+            self.loop(dest, sid, "close", "verified")
+            self.assertEqual(self.event("claude", "Stop"), {})
+
+    def test_session_guards_survive_finished_tasks(self):
+        for host, prompt, stop, before, tool in (
+            ("claude", "UserPromptSubmit", "Stop", "PreToolUse", "Bash"),
+            ("gemini", "BeforeAgent", "AfterAgent", "BeforeTool", "run_shell_command"),
+        ):
+            dest = self.install(host, hooks=True)
+            for outcome in ("needs_input", "retry_limit", "verified", "infeasible", "unverified"):
+                with self.subTest(host=host, outcome=outcome):
+                    def event(kind, **fields):
+                        return self.event(host, kind, session_id=outcome, **fields)
+                    def verdict(command=COMMAND):
+                        result = event(before, tool_name=tool, tool_input={"command": command})
+                        return result.get("decision") or result.get("hookSpecificOutput", {}).get("permissionDecision")
+
+                    sid = self.session(event(prompt, prompt="/eclipse-full Check")
+                                       ["hookSpecificOutput"]["additionalContext"])
+                    def ctl(*args):
+                        return self.loop(dest, sid, *args)
+
+                    ctl("begin", "go")
+                    source = self.root / (sid + ".json")
+                    if outcome == "verified":
+                        source.write_text('{"allowed":true}')
+                        ctl("fact", "go", "pass", "approved", "--source", source.name,
+                            "--pointer", "/allowed", "--expect-json", "true")
+                    else:
+                        ctl("fact", "go", "fail" if outcome == "infeasible" else "unknown", "pending")
+                    ctl("guard", "go", COMMAND)
+                    if outcome == "retry_limit":
+                        self.assertIn(event(stop)["decision"], ("block", "deny"))
+                        event(stop, stop_hook_active=True)
+                    else:
+                        ctl("close", outcome, *(["reason"] if outcome != "verified" else []))
+                        self.assertEqual(event(stop), {})
+                    self.assertEqual(event(prompt, prompt="continue"), {})
+                    if outcome == "verified":
+                        self.assertIsNone(verdict())
+                        source.write_text('{"allowed":false}')
+                    self.assertEqual(verdict(), "deny")
+                    self.assertIsNone(verdict(COMMAND + "x"))
+                    self.assertEqual(event(stop), {})
+
+                    # A different task can reuse a fact name without inheriting its authority.
+                    ctl("begin", "go")
+                    ctl("fact", "go", "pass", "unrelated")
+                    self.assertEqual(verdict(), "deny")
+                    self.assertEqual(ctl("show")["goals"], {"go": "pass"})
+                    ctl("close", "verified")
+                    self.assertEqual(event(stop), {})
+                    self.assertEqual(verdict(), "deny")
+                    if outcome == "verified":
+                        source.write_text('{"allowed":true}')
+                    else:
+                        ctl("--scope", "1", "fact", "go", "pass", "confirmed")
+                    self.assertIsNone(verdict())
+                    self.assertEqual(ctl("show")["status"], "verified")

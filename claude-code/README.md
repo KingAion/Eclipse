@@ -29,13 +29,15 @@ Run this from the checkout to install or update project hooks.
 python3 -B scripts/install.py --host claude --project "/path/to/project" --hooks
 ```
 
-The installer adds missing handlers to `.claude/settings.local.json`. Existing permissions and other hooks stay in place. It recognizes the two unmodified controller scripts from `fa5778f` and upgrades them in place. Keep your journal. A leftover `settings.eclipse-v6.candidate.json` from an older install is ignored. Do not merge it again.
+The installer adds missing handlers to `.claude/settings.local.json`. Existing permissions and other hooks stay in place. It upgrades unmodified files from `fa5778f` and `37d5af8` in place. Keep your journal. A leftover `settings.eclipse-v6.candidate.json` from an older install is ignored. Do not merge it again.
 
 Open `/hooks` in the target project and check `PreToolUse` for Bash, `Stop`, `UserPromptSubmit` and `UserPromptExpansion`. Review the handlers before trusting them. Settings policy and client support can affect which events actually run. See the [Claude Code hook reference](https://code.claude.com/docs/en/hooks).
 
 ### Returning after a question
 
-`close needs_input` followed by `Stop` leaves exact command guards in effect for the same project and session. On the next turn, use `resume` and `show` with the same `--session`. Record the verified evidence before retrying. A reply alone never changes a fact. An allowed attempt consumes `--once` even if the command fails. A new task cannot silently replace an unresolved guarded task.
+`close needs_input` followed by `Stop` leaves exact command guards in effect for the same project and session. Use `resume` and `show` with the same `--session` to continue that task. A reply alone never changes a fact.
+
+Use `begin` for a separate task. Even if both tasks use a fact called `approved`, the command still checks the original fact. Inspect the old restriction with [`guards` and `--scope`](../Docs/en/v6.md#command-guards). A new task keeps the first allowed attempt spent under `--once`, including after a failure.
 
 ### VS Code
 

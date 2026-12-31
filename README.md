@@ -92,7 +92,7 @@ Choose the folder named after your client for its setup, configuration and comma
 <details>
 <summary>Do I need hooks or permission to write files?</summary>
 
-Light works inline. Full can report gaps inline when local writes are unavailable. Hooks are optional. A guard covers an exact registered command in the same session. Review the event handlers before enabling them.
+Light works inline. Full can report gaps inline when local writes are unavailable. Hooks are optional. A [command guard](Docs/en/v6.md#command-guards) follows the exact registered command across tasks in one project and session. Review the event handlers before enabling them.
 
 </details>
 

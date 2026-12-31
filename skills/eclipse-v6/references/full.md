@@ -13,6 +13,7 @@ From the project root run `python3 -I -B <skill-dir>/scripts/loop.py`. Use CODEX
 - `link vendor all cost deadline` requires both. `link choice any vendor backup` permits alternatives. Missing inputs stay unknown. Keep decisive links only.
 - `fact receipt pass test.invoice --after choice` requires rechecking when upstream evidence changes. Small JSON sources ignore layout and key order. Preserve unchanged siblings. Recheck reopened alternatives. Issues show decisive inputs.
 - Optional with trusted Codex hooks only, `guard choice 'python3 build.py' --once` binds the exact Bash command to a prerequisite. Use only for an already authorized operation. The controller never runs the command. The first allowed attempt consumes --once even if interrupted. Ordinary tools and unregistered commands remain outside this check. Verify the effect independently.
+- Guards and attempts persist across Stop, Light and new tasks in this project and session. After closing a task, `begin` isolates new facts. For a prior command, check `guards 'python3 build.py'`. If retained, use its scope number in `--scope 1 coverage` and `--scope 1 fact …`. Preserve dependencies and source arguments. Update only with verified evidence. Never retry a spent attempt.
 
 ## Finish
 
