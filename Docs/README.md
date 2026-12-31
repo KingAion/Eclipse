@@ -1,6 +1,6 @@
 # Eclipse documentation
 
-[Home](../README.md) · [Русский](ru/README.md)
+[Home](../README.md) · [Русский](ru/README.md) · [Brand assets](assets/)
 
 | Guide | English | Русский |
 | --- | --- | --- |

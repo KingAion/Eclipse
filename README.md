@@ -1,12 +1,20 @@
 <p align="center">
-  <img src="Docs/assets/eclipse.svg" width="100%" alt="Eclipse">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="Docs/assets/logo-dark.png">
+    <img src="Docs/assets/logo.png" width="144" alt="Eclipse">
+  </picture>
 </p>
 
 <h1 align="center">Eclipse</h1>
+<p align="center"><em>An AI agent skill that tracks which facts a decision depends on.</em></p>
+
 <p align="center">
-  <a href="LICENSE"><img src="Docs/assets/license-mit.svg" alt="MIT License"></a>
+  <a href="https://github.com/KingAion/Eclipse/stargazers"><img src="https://img.shields.io/github/stars/KingAion/Eclipse?style=flat-square&amp;color=090b14&amp;label=stars" alt="GitHub stars"></a>
+  <a href="#install"><img src="https://img.shields.io/badge/works%20with-5%20agents-090b14?style=flat-square" alt="Works with five agents"></a>
+  <a href="Docs/en/INSTALL.md"><img src="https://img.shields.io/badge/python-3.9%2B-090b14?style=flat-square" alt="Python 3.9+"></a>
+  <a href="Docs/en/INSTALL.md"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-090b14?style=flat-square" alt="macOS / Linux"></a>
+  <a href="LICENSE"><img src="Docs/assets/license-mit.svg" height="20" alt="MIT License"></a>
 </p>
-<p align="center"><strong>When the facts change, find out which decisions still hold.</strong></p>
 <p align="center">
   <a href=".codex/">Codex</a> · <a href=".claude-code/">Claude Code</a> · <a href=".gemini-cli/">Gemini CLI</a> · <a href=".opencode/">OpenCode</a> · <a href=".hermes-agent/">Hermes Agent</a>
 </p>
@@ -14,11 +22,24 @@
   <a href="Docs/ru/README.md">Русский</a> · <a href="#install">Install</a> · <a href="#commands">Commands</a> · <a href="Docs/">Docs</a> · <a href="CHANGELOG.md">Changelog</a> · <a href="#faq">FAQ</a>
 </p>
 
-Eclipse is a skill for decisions that depend on changing evidence. It helps an agent distinguish a failed option from a missing confirmation. In Full mode a local Python controller checks the dependencies the agent records.
+<p align="center">
+  <img src="Docs/assets/hero.png" width="880" alt="When the facts change, find out which decisions still hold. Friday delivery is confirmed again when the backup carrier accepts.">
+</p>
+
+## How it works
+
+**Light** checks facts and exceptions in the conversation. **Full** links decisions to evidence in files and flags the checks to repeat when a source changes. The local controller can only check dependencies the agent records.
+
+[Read the skill](skills/eclipse-v6/SKILL.md) · [Full protocol](skills/eclipse-v6/references/full.md) · [Controller](skills/eclipse-v6/scripts/loop.py) · [v6 notes](Docs/en/v6.md)
 
 ## Before and after
 
-**Can we promise Friday delivery?** Either carrier can fulfil the order. The priority carrier cancels. The backup has yet to reply.
+**Can we promise Friday delivery?** Either carrier can deliver the order. When one cancels, the deadline stays open until the other replies.
+
+<p align="center"><img src="Docs/assets/states.png" width="880" alt="Delivery changes from pass to unknown when the carrier cancels, then back to pass once the backup confirms Friday."></p>
+
+<details>
+<summary>Delivery decisions in text</summary>
 
 | What changed | Delivery | What to tell the customer |
 | --- | --- | --- |
@@ -26,13 +47,9 @@ Eclipse is a skill for decisions that depend on changing evidence. It helps an a
 | The carrier withdrew the slot | `unknown` | “We're checking whether the backup can deliver on Friday.” |
 | The backup confirmed Friday | `pass` | “Friday is confirmed with the backup carrier.” |
 
+</details>
+
 [Run this example offline](#try-it-offline) · [See the source](examples/delivery.py)
-
-## How it works
-
-**Light** checks the facts and exceptions in the conversation. **Full** can record evidence from files, track alternatives and flag dependent checks when a source changes. The agent chooses what to record. An omitted dependency can still lead to a wrong answer.
-
-[Read the skill](skills/eclipse-v6/SKILL.md) · [Full protocol](skills/eclipse-v6/references/full.md) · [Controller](skills/eclipse-v6/scripts/loop.py) · [v6 notes](Docs/en/v6.md)
 
 ## Install
 
@@ -114,4 +131,4 @@ The installer includes the license in `skills/eclipse-v6/LICENSE` for all five c
 
 ---
 
-[Documentation](Docs/) · [Offline tests](tests/) · [Skill benchmarks](benchmarks/) · [Mode definitions](scripts/modes.json)
+[Documentation](Docs/) · [Offline tests](tests/) · [Skill benchmarks](benchmarks/) · [Mode definitions](scripts/modes.json) · [Brand assets](Docs/assets/)

@@ -1,12 +1,20 @@
 <p align="center">
-  <img src="../assets/eclipse.svg" width="100%" alt="Eclipse">
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="../assets/logo-dark.png">
+    <img src="../assets/logo.png" width="144" alt="Eclipse">
+  </picture>
 </p>
 
 <h1 align="center">Eclipse</h1>
+<p align="center"><em>Скилл для ИИ-агентов, который отслеживает, от каких фактов зависит решение.</em></p>
+
 <p align="center">
-  <a href="../../LICENSE"><img src="../assets/license-mit.svg" alt="Лицензия MIT"></a>
+  <a href="https://github.com/KingAion/Eclipse/stargazers"><img src="https://img.shields.io/github/stars/KingAion/Eclipse?style=flat-square&amp;color=090b14&amp;label=stars" alt="Звёзды на GitHub"></a>
+  <a href="#оболочки"><img src="https://img.shields.io/badge/works%20with-5%20agents-090b14?style=flat-square" alt="Поддержка пяти агентов"></a>
+  <a href="INSTALL.md"><img src="https://img.shields.io/badge/python-3.9%2B-090b14?style=flat-square" alt="Python 3.9+"></a>
+  <a href="INSTALL.md"><img src="https://img.shields.io/badge/platform-macOS%20%7C%20Linux-090b14?style=flat-square" alt="macOS / Linux"></a>
+  <a href="../../LICENSE"><img src="../assets/license-mit.svg" height="20" alt="Лицензия MIT"></a>
 </p>
-<p align="center"><strong>Условия изменились. Какие решения остаются в силе?</strong></p>
 <p align="center">
   <a href="../../.codex/">Codex</a> · <a href="../../.claude-code/">Claude Code</a> · <a href="../../.gemini-cli/">Gemini CLI</a> · <a href="../../.opencode/">OpenCode</a> · <a href="../../.hermes-agent/">Hermes Agent</a>
 </p>
@@ -14,11 +22,19 @@
   <a href="../../README.md">English</a> · <a href="#оболочки">Установка</a> · <a href="#команды">Команды</a> · <a href="../README.md">Документация</a> · <a href="CHANGELOG.md">История изменений</a> · <a href="#вопросы">Вопросы</a>
 </p>
 
-Eclipse — скилл для проверки решений, когда меняются исходные данные. Он помогает ИИ-агенту отличить отказ от отсутствия ответа. В режиме Full локальный контроллер на Python проверяет связи, которые записал агент.
+<p align="center">
+  <img src="../assets/hero-ru.png" width="880" alt="Факты изменились? Проверьте, какие решения в силе. Срок снова подтверждён, когда резервный перевозчик согласился на пятницу.">
+</p>
+
+## Как это работает
+
+**Light** проверяет факты и исключения прямо в чате. **Full** связывает решения с данными из файлов и отмечает, какие проверки нужно повторить после изменения источника. Локальный контроллер учитывает только те зависимости, которые записал агент.
+
+[Скилл](../../skills/eclipse-v6/SKILL.md) · [Протокол Full](../../skills/eclipse-v6/references/full.md) · [Контроллер](../../skills/eclipse-v6/scripts/loop.py) · [Устройство v6](v6.md)
 
 ## До и после изменения
 
-**Можно ли обещать доставку к пятнице?** Заказ может доставить любой из двух перевозчиков. Основной отменил рейс. Резервный пока не ответил.
+**Можно ли обещать доставку к пятнице?** Доставить заказ может любой из двух перевозчиков. Если один отменил рейс, срок остаётся под вопросом до ответа второго.
 
 | Что изменилось | Доставка | Что сказать клиенту |
 | --- | --- | --- |
@@ -27,12 +43,6 @@ Eclipse — скилл для проверки решений, когда мен
 | Резервный перевозчик подтвердил срок | `pass` | «Доставка в пятницу подтверждена. Заказ повезёт резервный перевозчик». |
 
 [Запустить пример без сети](#пример-без-сети) · [Открыть код примера](../../examples/delivery.py)
-
-## Как это работает
-
-**Light** проверяет факты и исключения прямо в чате. **Full** позволяет зафиксировать данные из файлов, сохранить запасные варианты и определить, какие проверки нужно повторить после поправки. Агент выбирает, что записать. Если он пропустил зависимость, вывод может оказаться ошибочным.
-
-[Скилл](../../skills/eclipse-v6/SKILL.md) · [Протокол Full](../../skills/eclipse-v6/references/full.md) · [Контроллер](../../skills/eclipse-v6/scripts/loop.py) · [Устройство v6](v6.md)
 
 ## Оболочки
 
@@ -114,4 +124,4 @@ Eclipse распространяется по [лицензии MIT](../../LICEN
 
 ---
 
-[Документация](../README.md) · [Локальные тесты](../../tests/) · [A/B-тесты](../../benchmarks/) · [Настройки режимов](../../scripts/modes.json)
+[Документация](../README.md) · [Локальные тесты](../../tests/) · [A/B-тесты](../../benchmarks/) · [Настройки режимов](../../scripts/modes.json) · [Логотипы и обложки](../assets/)

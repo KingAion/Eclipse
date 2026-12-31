@@ -19,6 +19,7 @@
 
 ### Changed
 
+- Both READMEs now switch logos with the display theme and include a localized cover. The [brand files](Docs/assets/) include both logos, the icon and the social preview.
 - Client source folders now start with a dot. Installer options and installed paths stay the same. For direct Codex launches use `node .codex/eclipse.js` or `node scripts/eclipse.js` from the checkout.
 - To update an existing installation, repeat the original install command with the same options. Keep `.loop-v6/` so the controller can migrate the journal and attempt records.
 

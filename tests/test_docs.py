@@ -22,7 +22,7 @@ def pages():
 def links(page):
     text = page.read_text(encoding="utf-8")
     urls = re.findall(r"\[[^\]]+\]\(([^)]+)\)", text)
-    urls.extend(re.findall(r'(?:href|src)="([^"]+)"', text))
+    urls.extend(re.findall(r'(?:href|src|srcset)="([^"]+)"', text))
     for url in urls:
         parts = urlsplit(url)
         if not parts.scheme and not parts.netloc:
@@ -31,6 +31,14 @@ def links(page):
 
 
 class Navigation(unittest.TestCase):
+    def test_localized_brand_assets(self):
+        assets = ROOT / "Docs/assets"
+        for home, cover in zip(PAGES[0], ("hero.png", "hero-ru.png")):
+            targets = set(links(ROOT / home))
+            for name in ("logo.png", "logo-dark.png", cover):
+                self.assertIn((assets / name, ""), targets, home)
+            self.assertIn((assets, ""), targets)
+
     def test_license_links(self):
         for home, history in zip(PAGES[0], PAGES[1]):
             targets = list(links(ROOT / home))
